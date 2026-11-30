@@ -1,6 +1,7 @@
 import csv
 import io
 import logging
+from datetime import datetime
 
 from converter_app.readers.helper.base import Reader
 from converter_app.readers.helper.reader import Readers
@@ -125,6 +126,7 @@ class CSVReader(Reader):
                         'key': str(idx),
                         'name': f'Column #{idx} ({name})' if name else f'Column #{idx}'
                     })
+                self.add_duration_column(table)
 
         return tables
 
@@ -174,6 +176,41 @@ class CSVReader(Reader):
         :return: True if the line at index is one of the block_identifiers markers
         """
         return 0 <= index < len(self.lines) and self.lines[index].strip() in self.block_identifiers
+
+    def add_duration_column(self, table):
+        """
+        Appends a duration column (seconds since the first row) if the table has a
+        date+time column. Tables without such a column, or with rows of differing
+        length, are left unchanged.
+        :param table: table with rows and columns
+        """
+        idx = len(table['columns'])
+        if any(len(row) != idx for row in table['rows']):
+            # ragged rows: an appended value would not line up under one column
+            return
+        for col in range(idx):
+            try:
+                times = [datetime.fromisoformat(row[col].strip()) for row in table['rows'] if ':' in row[col]]
+                if len(times) != len(table['rows']):
+                    continue
+                durations = [self.format_seconds((time - times[0]).total_seconds()) for time in times]
+            except (ValueError, TypeError, IndexError, AttributeError):
+                continue
+
+            for row, duration in zip(table['rows'], durations):
+                row.append(duration)
+            table['metadata'][f'column_{idx:02d}'] = 'duration_s'
+            table['columns'].append({'key': str(idx), 'name': f'Column #{idx} (duration_s)'})
+            return
+
+    @staticmethod
+    def format_seconds(seconds):
+        """
+        :param seconds: duration in seconds
+        :return: fixed-point string with up to 6 decimals and no exponent, e.g. '0.0', '0.00005'
+        """
+        text = f'{seconds:.6f}'.rstrip('0')
+        return text + '0' if text.endswith('.') else text
 
     def get_metadata(self):
         csv_dialect = self.file.features('csv_dialect')
