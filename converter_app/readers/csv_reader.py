@@ -180,24 +180,37 @@ class CSVReader(Reader):
     def add_duration_column(self, table):
         """
         Appends a duration column (seconds since the first row) if the table has a
-        date+time column. Tables without such a column are left unchanged.
+        date+time column. Tables without such a column, or with rows of differing
+        length, are left unchanged.
         :param table: table with rows and columns
         """
-        for col in range(len(table['rows'][0])):
+        idx = len(table['columns'])
+        if any(len(row) != idx for row in table['rows']):
+            # ragged rows: an appended value would not line up under one column
+            return
+        for col in range(idx):
             try:
                 times = [datetime.fromisoformat(row[col].strip()) for row in table['rows'] if ':' in row[col]]
                 if len(times) != len(table['rows']):
                     continue
-                durations = [str(round((time - times[0]).total_seconds(), 6)) for time in times]
+                durations = [self.format_seconds((time - times[0]).total_seconds()) for time in times]
             except (ValueError, TypeError, IndexError, AttributeError):
                 continue
 
             for row, duration in zip(table['rows'], durations):
                 row.append(duration)
-            idx = len(table['columns'])
             table['metadata'][f'column_{idx:02d}'] = 'duration_s'
             table['columns'].append({'key': str(idx), 'name': f'Column #{idx} (duration_s)'})
             return
+
+    @staticmethod
+    def format_seconds(seconds):
+        """
+        :param seconds: duration in seconds
+        :return: fixed-point string with up to 6 decimals and no exponent, e.g. '0.0', '0.00005'
+        """
+        text = f'{seconds:.6f}'.rstrip('0')
+        return text + '0' if text.endswith('.') else text
 
     def get_metadata(self):
         csv_dialect = self.file.features('csv_dialect')
