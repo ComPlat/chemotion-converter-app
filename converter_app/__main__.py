@@ -199,6 +199,22 @@ def update_profiles(overwrite, ref, repo):
 
 
 # ----------------------------
+# Licenses
+# ----------------------------
+@cli.command()
+@click.option('-o', '--output', type=click.Path(dir_okay=False, writable=True, path_type=Path),
+              help='Write the text to this file instead of the terminal')
+def licenses(output):
+    """Show the license, the source code location and the third-party notices"""
+    text = standalone.licenses_text()
+    if output:
+        output.write_text(text, encoding='utf-8')
+        click.echo(f'Written to {output}')
+    else:
+        click.echo(text)
+
+
+# ----------------------------
 # New Reader
 # ----------------------------
 @dev.command()

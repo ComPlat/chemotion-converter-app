@@ -7,6 +7,7 @@ import sys, os
 sys.path.insert(0, os.path.abspath("./build_utils"))
 from pathlib import Path
 from prepare_standalone import prepare_standalone, prepare_libmagic
+from third_party_licenses import generate_notices
 from PyInstaller.utils.hooks import collect_dynamic_libs
 from PyInstaller.utils.hooks import collect_submodules
 
@@ -54,6 +55,14 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
+
+# --- third-party notices + license gate (fails the build on UNKNOWN / not allowed licenses) ---
+notices_txt, _notices_json = generate_notices(a, STAGING_DIR)
+a.datas += [
+    ('LICENSE.txt', os.path.abspath('LICENSE'), 'DATA'),
+    ('THIRD_PARTY_NOTICES.txt', str(notices_txt), 'DATA'),
+]
+
 pyz = PYZ(a.pure)
 
 # Python UTF-8 mode: files are read/written as UTF-8 by default, also on Windows (cp1252 locale)

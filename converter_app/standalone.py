@@ -26,6 +26,9 @@ from converter_app.profile_download import (DEFAULT_PAGES_ZIP_URL, DEFAULT_REF a
 from converter_app.utils import cli_home_path, get_app_root
 
 DIST_NAME = 'chemotion-converter-app'
+APP_LICENSE = 'AGPL-3.0-or-later'
+SOURCE_REPOSITORY_URL = 'https://github.com/ComPlat/chemotion-converter-app'
+THIRD_PARTY_NOTICES_URL = f'{SOURCE_REPOSITORY_URL}/blob/master/licenses/THIRD_PARTY_NOTICES.md'
 
 BUILD_INFO_FILE = 'build_info.json'
 BUNDLED_PROFILES_DIR = 'bundled_profiles'
@@ -105,6 +108,79 @@ def version_text() -> str:
         if info.get('build_date'):
             lines.append(f'built:    {info["build_date"]}')
     return '\n'.join(lines)
+
+
+# ----------------------------
+# Licenses
+# ----------------------------
+def app_license_text() -> Optional[str]:
+    """
+    :return: the license text of this application (GNU AGPL v3), or None if not found
+    """
+    for path in (get_app_root() / 'LICENSE.txt', get_app_root() / 'LICENSE'):
+        if path.is_file():
+            return path.read_text(encoding='utf-8')
+    try:
+        dist = importlib.metadata.distribution(DIST_NAME)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+    for file in dist.files or []:
+        if '.dist-info' in str(file) and Path(str(file)).name in ('LICENSE', 'LICENSE.txt'):
+            return Path(dist.locate_file(file)).read_text(encoding='utf-8')
+    return None
+
+
+def source_code_location() -> str:
+    """
+    :return: URL of the corresponding source code of this build
+    """
+    info = load_build_info()
+    repository = info.get('repository') or SOURCE_REPOSITORY_URL
+    if info.get('build_kind') == 'release' and info.get('base_version'):
+        return f'{repository}/tree/v{info["base_version"]}'
+    if info.get('commit'):
+        return f'{repository}/tree/{info["commit"]}'
+    return f'{repository} (version {base_version()})'
+
+
+def third_party_notices_text() -> Optional[str]:
+    """
+    :return: the bundled THIRD_PARTY_NOTICES.txt (standalone build) or the notices of a source checkout
+    """
+    for path in (get_app_root() / 'THIRD_PARTY_NOTICES.txt',
+                 get_app_root() / 'licenses' / 'THIRD_PARTY_NOTICES.md'):
+        if path.is_file():
+            return path.read_text(encoding='utf-8')
+    return None
+
+
+def licenses_text() -> str:
+    """
+    :return: text printed by the ``licenses`` command: license, source code location, third-party notices
+    """
+    separator = '=' * 79
+    parts = [
+        f'Chemotion Converter ({DIST_NAME}) {version_string()}',
+        f'License: GNU Affero General Public License v3.0 or later ({APP_LICENSE})',
+        f'Corresponding source code: {source_code_location()}',
+        '',
+        'This program comes with ABSOLUTELY NO WARRANTY. It is free software: you can',
+        'redistribute it and/or modify it under the terms of the GNU Affero General',
+        'Public License as published by the Free Software Foundation, either version 3',
+        'of the License, or (at your option) any later version.',
+        '',
+        separator,
+        'LICENSE.txt',
+        separator,
+        app_license_text() or f'License text not found; see {SOURCE_REPOSITORY_URL}/blob/master/LICENSE',
+        separator,
+    ]
+    notices = third_party_notices_text()
+    if notices:
+        parts.append(notices)
+    else:
+        parts.append(f'THIRD-PARTY NOTICES: not bundled with this installation, see {THIRD_PARTY_NOTICES_URL}')
+    return '\n'.join(parts) + '\n'
 
 
 # ----------------------------

@@ -4,7 +4,8 @@ Smoke test for the standalone executable (or any ChemConverter command line).
 Runs with a fresh, empty home directory:
   1. --version (optionally compared with --expect-version) and --help
   2. convert of a CSV fixture matching the public profile 8079b064 (UV-VIS, Wavelength/Abs)
-  3. local web GUI with --no-browser: GET /, /admin, /index.js, /standalone-info,
+  3. licenses: AGPL text, source code location and third-party notices (also with --output)
+  4. local web GUI with --no-browser: GET /, /admin, /index.js, /standalone-info,
      a second start must detect the running instance, then /shutdown
 
 Only the standard library is used.
@@ -45,7 +46,8 @@ def fail(message: str):
 def run(cmd: list[str], env: dict, cwd: Path, timeout: int = COMMAND_TIMEOUT) -> subprocess.CompletedProcess:
     log(f'$ {" ".join(cmd)}')
     start = time.monotonic()
-    result = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False)
+    result = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True, encoding='utf-8',
+                            errors='replace', timeout=timeout, check=False)
     log(f'  exit code {result.returncode} after {time.monotonic() - start:.1f}s')
     for name, text in (('stdout', result.stdout), ('stderr', result.stderr)):
         if text.strip():
@@ -110,6 +112,27 @@ def check_convert(cmd, env, work, home, expect_bundled_profiles):
     log(f'  {len(profiles)} profiles installed in the fresh home directory')
     if expect_bundled_profiles and not profiles:
         fail('no bundled profiles were installed')
+
+
+def check_licenses(cmd, env, work, expect_bundled_notices):
+    result = run(cmd + ['licenses'], env, work)
+    if result.returncode != 0:
+        fail('licenses returned a non-zero exit code')
+    text = result.stdout
+    for marker in ('GNU AFFERO GENERAL PUBLIC LICENSE', 'Corresponding source code: https://github.com/'):
+        if marker not in text:
+            fail(f'licenses output does not contain {marker!r}')
+    notices_marker = 'THIRD-PARTY NOTICES' if expect_bundled_notices else 'hird-party notices'
+    if notices_marker.lower() not in text.lower():
+        fail(f'licenses output does not contain {notices_marker!r}')
+    output_file = work / 'licenses.txt'
+    result = run(cmd + ['licenses', '--output', str(output_file)], env, work)
+    if result.returncode != 0 or not output_file.is_file():
+        fail('licenses --output did not write the file')
+    written = output_file.read_text(encoding='utf-8')
+    if written.strip() != text.strip():
+        fail('licenses --output differs from the terminal output')
+    log(f'  licenses: {len(text.splitlines())} lines, {len(text)} characters')
 
 
 def check_gui(cmd, env, work):
@@ -191,6 +214,7 @@ def main():
 
         check_version(cmd, env, work, args.expect_version)
         check_convert(cmd, env, work, home, args.expect_bundled_profiles)
+        check_licenses(cmd, env, work, args.expect_bundled_profiles)
         check_gui(cmd, env, work)
     log('all checks passed')
 

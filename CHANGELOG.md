@@ -132,6 +132,88 @@ Round 2 (follow-up questions):
 | 5 | Tags like `v2.0.0-rc1`? | Tags containing `-` become prereleases (never latest); all other tags become latest. |
 | 6 | Flask/werkzeug development-server warning? | Hide it in local GUI mode only. |
 
+### Third-party licenses of the standalone executables
+
+Before this change, `licenses/THIRD_PARTY_NOTICES.{md,json}` (PR #221) were generated from a
+development environment (pytest, selenium, pyinstaller, ...; 7 packages without license text).
+They missed every non-pip component and were neither bundled nor attached to releases.
+
+- **Added** `build_utils/third_party_licenses.py`, called by `ChemConverterApp.spec` right after
+  the PyInstaller Analysis:
+  - Every bundled file is attributed to its origin: an installed Python distribution, CPython,
+    the staging folder, or a non-pip component.
+  - For each component it collects the SPDX license and **all** license and notice files.
+    For Python packages that means everything in `*.dist-info/licenses/` and
+    `LICENSE*`/`COPYING*`/`NOTICE*`; pip-licenses 5.5 does not read PEP 639 license files.
+  - Writes `THIRD_PARTY_NOTICES.txt` (bundled into the executable) and
+    `third_party_licenses.json` (one per platform, uploaded as a workflow artifact).
+- **Added** CPython license files taken from the interpreter used for the build:
+  - Linux: the "full" archive of the same python-build-standalone release (`PYTHON.json`
+    licenses of the core and every built-in extension, plus `licenses/*`).
+  - Windows: `LICENSE.txt` of the python.org build, which includes bzip2, libffi, OpenSSL,
+    Tcl/Tk and the Microsoft runtime conditions.
+  - Both: CPython's "Licenses and Acknowledgements for Incorporated Software"
+    (Doc/license.rst, 3.13).
+- **Added** a license gate. The build **fails** on:
+  - an UNKNOWN license, or a license that is not allowed;
+  - a bundled binary that cannot be attributed to any component;
+  - a component without license text.
+- **Added** maintained policy and data files in `build_utils/licenses/`:
+  - `policy.json`: allowlist, system libraries, pending review (empty), rejected (takes
+    precedence over the `BSD-*` pattern, e.g. BSD-4-Clause), and deprecated SPDX ids;
+  - `overrides.json`: reviewed overrides for packages with bad metadata;
+  - `supplement.json`: non-pip components;
+  - `texts/`: maintained license texts, used only where the build host or package ships none.
+- **Added** the CLI command `licenses [--output FILE]`. It prints the application license
+  (AGPL-3.0-or-later), the exact source code location (tag for releases, commit otherwise, from
+  `build_info.json`) and the third-party notices.
+- **Added** release assets `LICENSE.txt` and `THIRD_PARTY_NOTICES.txt` (notices of both platforms
+  merged) in `dev-build.yml` and `release.yml`; both files are included in `SHA256SUMS`.
+- **Added** to the smoke test: `licenses` and `licenses --output`, checking for the AGPL text,
+  the source code location and the notices header.
+- **Added** unit checks of the license gate: `test_static/test_third_party_licenses.py` (for
+  example, BSD-4-Clause is rejected although it matches `BSD-*`).
+- **Added** a reviewed override for python-build-standalone's "Apache-2.0, OpenSSL" pair of
+  `_ssl`/`_hashlib`. The interpreter links OpenSSL 3, so the license is Apache-2.0; the
+  OpenSSL 1.1 license and text do not apply.
+- **Added** a repository copy mechanism:
+  - The release workflow uploads the per-platform reports plus the generated
+    `THIRD_PARTY_NOTICES.{md,json}` as the workflow artifact `third-party-licenses-release`
+    (kept 90 days).
+  - `python build_utils/third_party_licenses.py markdown --from-release vX.Y.Z` (needs the gh
+    CLI) regenerates `licenses/THIRD_PARTY_NOTICES.{md,json}` for a normal PR. CI never pushes
+    to `master`.
+  - Documented in the README under "Releasing the standalone executables".
+- **Changed** `licenses/THIRD_PARTY_NOTICES.{md,json}`: regenerated with the new generator. The
+  md header names the environment each report comes from. Until the first release the copy comes
+  from a local Linux build (Ubuntu 22.04, python-build-standalone 3.13); it will be replaced by
+  the merged Linux + Windows state of the first release.
+- **Changed** `pylint==4.*` moved from the runtime dependencies to the `dev` extra. It was never
+  imported by the application; its own dependencies (astroid, dill, isort, mccabe, tomlkit) are
+  no longer installed at runtime either. `pylint.yml` installs `.[dev]`.
+- **Removed** `pip-licenses` from the `dev` extra (no longer used).
+- Kept in the executable, and listed in the notices: GitPython, gitdb, smmap, pytest, pluggy,
+  iniconfig, setuptools and wheel. Third-party libraries import them, and `load_public_profiles`
+  imports git lazily.
+
+Decisions:
+
+| # | Question | Decision |
+|---|----------|----------|
+| 1 | How are the licenses delivered? | Everywhere: bundled into the executable plus a `licenses` command; release assets `LICENSE.txt` and `THIRD_PARTY_NOTICES.txt` in dev builds and releases (also in `SHA256SUMS`); linked from the website. |
+| 2 | How are the notices generated and checked? | At build time from the actual build environment of each platform (runtime packages only, with license and notice files), plus a maintained supplement for non-pip components (CPython and its bundled libraries, libmagic, python-magic-bin DLLs, npm client, PyInstaller bootloader, MSVC runtime). The build fails on UNKNOWN or non-allowlisted licenses; there is a small reviewed override map. |
+| 2a | Which licenses are allowed? | MIT, BSD-\*, 0BSD, ISC, Apache-2.0, PSF-2.0, ZPL-2.1, HPND, MIT-CMU, Unlicense, CC0-1.0, Zlib, MPL-2.0, LGPL-2.1-or-later, LGPL-3.0, GPL-2.0-or-later, GPL-3.0(+), AGPL-3.0(+). Explicitly rejected: GPL-2.0-only, proprietary/commercial-only, non-commercial. |
+| 3 | pylint as a runtime dependency? | Move it to the `dev` extra. |
+| 4 | `licenses/THIRD_PARTY_NOTICES.{md,json}`? | Replace them with a generated current state (README keeps linking it). |
+| 5 | Licenses found in the build but not on the allowlist? | Allowed: Python-2.0, CNRI-Python, bzip2-1.0.6, X11, TCL, Sleepycat, public domain (SQLite, xz). The MSVC runtime is treated as a system library (system-library exception). python-build-standalone's "Apache-2.0, OpenSSL" pair becomes Apache-2.0 (OpenSSL 3) via a reviewed override. Pending review is now empty. |
+| 6 | BSD-4-Clause (GPL-incompatible advertising clause)? | Rejected; the rejected list takes precedence over the `BSD-*` pattern; covered by a unit check. |
+| 7 | Repository copy and CI? | The repository copy is the merged Linux + Windows state of the latest release. CI does not fail on drift; the release asset and the bundled file are authoritative. Updated by a normal PR with `markdown --from-release vX.Y.Z` from the release artifact; no bot and no CI push. |
+| 8 | Exclude bundled but unneeded packages (GitPython, gitdb, smmap, pytest, pluggy, iniconfig, setuptools, wheel)? | No, keep them in the executable; they stay listed in the notices. |
+| 9 | pip-licenses in the `dev` extra? | Remove it. |
+| 10 | pybind11 (runtime dependency, never imported)? | Keep it as a runtime dependency. |
+| 11 | Full license texts in the repository JSON (about 1.1 MB)? | Keep them. |
+| 12 | GUI of a plain `pip install` returns HTTP 500 (`client_build/` is not part of the Python package)? | Separate topic later (see open risks and next steps). |
+
 ### Not yet verified / open risks
 
 - Checked locally (WSL Ubuntu 22.04, Python 3.13 from uv):
@@ -149,6 +231,13 @@ Round 2 (follow-up questions):
 - Unsigned executables trigger Windows SmartScreen and possibly anti-virus false positives.
 - Local builds bundle untracked files under `converter_app/`; CI checkouts are clean.
 - Public profile `15400217` fails schema validation and logs a warning at every start (data issue in chemotion-converter-profiles).
+- A plain `pip install` of the package (not a checkout) serves no GUI: `/` returns HTTP 500 because `client_build/` is not part of the Python package. This is older than this work; to be addressed separately.
+- Third-party licenses:
+  - The repository copy `licenses/THIRD_PARTY_NOTICES.*` comes from a local Linux build until the
+    first release.
+  - The Windows notices (python.org `LICENSE.txt`, python-magic-bin override, MSVC runtime as a
+    system library), the python-build-standalone license download in the manylinux container,
+    and the `--from-release` download (needs a release run) are not yet tested.
 
 ### Related changes in chemotion-converter-profiles
 
@@ -189,3 +278,5 @@ Code signing (planning only; nothing implemented beyond the disabled placeholder
 4. Code signing (see above), then enable the Windows signing step.
 5. Website freshness: new app releases and dev builds appear on the website after the daily Pages rebuild (up to 24 h). GitHub pauses scheduled workflows after 60 days without repository activity.
 6. Fix profile `15400217`, which fails schema validation (data issue in chemotion-converter-profiles).
+7. After every release: `python build_utils/third_party_licenses.py markdown --from-release v<version>` and open a PR with the updated `licenses/THIRD_PARTY_NOTICES.{md,json}` (README, "Releasing the standalone executables").
+8. Separate topic: ship the web client with the Python package (or serve a clear message), so a plain `pip install` has a working GUI.

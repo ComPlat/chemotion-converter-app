@@ -120,8 +120,9 @@ jobs:
       UV_PYTHON_PREFERENCE: only-managed
     steps:
       - name: Install system packages
-        # git: checkout and git dependencies; file-libs: libmagic + magic.mgc to bundle
-        run: dnf install -y git file file-libs
+        # git: checkout and git dependencies; file-libs: libmagic + magic.mgc to bundle;
+        # zstd: unpack the CPython license files (build_utils/third_party_licenses.py)
+        run: dnf install -y git file file-libs zstd
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -165,6 +166,17 @@ jobs:
         with:
           name: ChemConverterApp-linux-x86_64
           path: release/ChemConverterApp-linux-x86_64
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+
+      - name: Upload third-party license report
+        # merged into THIRD_PARTY_NOTICES.txt of the release by the publish jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-licenses-linux
+          path: |
+            build/standalone/third_party_licenses.json
+            build/standalone/THIRD_PARTY_NOTICES.txt
           if-no-files-found: error
           retention-days: ${{ inputs.retention-days }}
 
@@ -233,5 +245,16 @@ jobs:
         with:
           name: ChemConverterApp-windows-x64.exe
           path: release/ChemConverterApp-windows-x64.exe
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+
+      - name: Upload third-party license report
+        # merged into THIRD_PARTY_NOTICES.txt of the release by the publish jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-licenses-windows
+          path: |
+            build/standalone/third_party_licenses.json
+            build/standalone/THIRD_PARTY_NOTICES.txt
           if-no-files-found: error
           retention-days: ${{ inputs.retention-days }}

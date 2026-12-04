@@ -61,10 +61,45 @@ jobs:
           path: release
           merge-multiple: true
 
+      - name: Download third-party license reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: third-party-licenses-*
+          path: licenses-input
+
+      - name: License files
+        # LICENSE.txt: license of the application; THIRD_PARTY_NOTICES.txt: merged notices of both platforms
+        run: |
+          cp LICENSE release/LICENSE.txt
+          python3 -I build_utils/third_party_licenses.py render \
+            licenses-input/third-party-licenses-linux/third_party_licenses.json \
+            licenses-input/third-party-licenses-windows/third_party_licenses.json \
+            -o release/THIRD_PARTY_NOTICES.txt
+
+      - name: Repository copy of the third-party notices
+        # licenses/THIRD_PARTY_NOTICES.{md,json} are updated by a normal PR after the release
+        # (python build_utils/third_party_licenses.py markdown --from-release <tag>); CI never pushes them.
+        run: |
+          mkdir -p licenses-release
+          cp licenses-input/third-party-licenses-linux/third_party_licenses.json licenses-release/third_party_licenses-linux.json
+          cp licenses-input/third-party-licenses-windows/third_party_licenses.json licenses-release/third_party_licenses-windows.json
+          python3 -I build_utils/third_party_licenses.py markdown \
+            licenses-release/third_party_licenses-linux.json licenses-release/third_party_licenses-windows.json \
+            --md licenses-release/THIRD_PARTY_NOTICES.md --json licenses-release/THIRD_PARTY_NOTICES.json
+
+      - name: Upload repository copy of the third-party notices
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-licenses-release
+          path: licenses-release
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Create checksums
         working-directory: release
         run: |
-          sha256sum ChemConverterApp-linux-x86_64 ChemConverterApp-windows-x64.exe > SHA256SUMS
+          sha256sum ChemConverterApp-linux-x86_64 ChemConverterApp-windows-x64.exe \
+            LICENSE.txt THIRD_PARTY_NOTICES.txt > SHA256SUMS
           cat SHA256SUMS
 
       - name: Attest build provenance
@@ -105,7 +140,8 @@ jobs:
       - name: Publish release
         run: |
           set -euo pipefail
-          assets=(release/ChemConverterApp-linux-x86_64 release/ChemConverterApp-windows-x64.exe release/SHA256SUMS)
+          assets=(release/ChemConverterApp-linux-x86_64 release/ChemConverterApp-windows-x64.exe
+                  release/LICENSE.txt release/THIRD_PARTY_NOTICES.txt release/SHA256SUMS)
           # tags containing "-" (e.g. v2.0.0-rc1) are prereleases and never "latest"
           if [[ "$TAG" == *-* ]]; then
             flags=(--prerelease --latest=false)

@@ -1,0 +1,57 @@
+{
+  "_comment": [
+    "Reviewed license overrides for Python distributions with missing or misleading metadata.",
+    "license: SPDX expression used instead of the declared metadata; reason: why (shown in the notices);",
+    "texts: additional license texts (maintained copies in build_utils/licenses/texts/, or candidate paths)."
+  ],
+  "packages": {
+    "dgbowl-schemas": {
+      "license": "GPL-3.0-or-later",
+      "reason": "License-Expression GPL-3.0-or-later, but neither the wheel nor the repository ship a license file; GPL-3.0 text added.",
+      "texts": [
+        {
+          "file": "texts/GPL-3.0.txt"
+        }
+      ]
+    },
+    "flask-cors": {
+      "license": "MIT",
+      "reason": "The wheel ships no license file; text taken from the repository (corydolphin/flask-cors).",
+      "texts": [
+        {
+          "file": "texts/flask-cors-LICENSE.txt"
+        }
+      ]
+    },
+    "str2bool": {
+      "license": "BSD-3-Clause",
+      "reason": "Metadata only says 'BSD License' and the wheel ships no license file; the repository (symonsoft/str2bool) is BSD-3-Clause.",
+      "texts": [
+        {
+          "file": "texts/str2bool-LICENSE.txt"
+        }
+      ]
+    },
+    "python-magic-bin": {
+      "license": "MIT AND BSD-2-Clause AND BSD-3-Clause",
+      "reason": "Windows only. The wheel ships no license file and bundles libmagic.dll built by julian-r/file-windows: file/libmagic (BSD-2-Clause), PCRE2 10.30 (BSD-3-Clause), dirent for Windows (MIT), build scripts (MIT).",
+      "texts": [
+        {
+          "file": "texts/python-magic-bin-LICENSE.txt"
+        },
+        {
+          "file": "texts/file-COPYING.txt"
+        },
+        {
+          "file": "texts/pcre2-LICENCE.txt"
+        },
+        {
+          "file": "texts/dirent-LICENSE.txt"
+        },
+        {
+          "file": "texts/file-windows-LICENSE.txt"
+        }
+      ]
+    }
+  }
+}

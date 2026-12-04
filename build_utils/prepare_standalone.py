@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 EXTERNAL_REFS = Path(__file__).resolve().parent / 'external_refs.json'
 DEFAULT_STAGING_DIR = ROOT_DIR / 'build' / 'standalone'
+DEFAULT_REPOSITORY_URL = 'https://github.com/ComPlat/chemotion-converter-app'
 
 # Backend URL compiled into the client (webpack CONVERTER_APP_URL default).
 BAKED_BACKEND_URL = '"http://127.0.0.1:5000"'
@@ -107,8 +108,14 @@ def fetch_client(config: dict, dest: Path):
     _reset_folder(dest)
     prefix = 'package/public/'
     count = 0
+    license_dir = dest.parent / 'client_license'
+    _reset_folder(license_dir)
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as tar:
         for member in tar.getmembers():
+            if member.isfile() and member.name == 'package/LICENSE':
+                # license of the client itself, used by build_utils/third_party_licenses.py
+                (license_dir / 'LICENSE').write_bytes(tar.extractfile(member).read())
+                continue
             if not member.isfile() or not member.name.startswith(prefix):
                 continue
             relative = Path(member.name[len(prefix):])
@@ -169,6 +176,17 @@ def prepare_libmagic(staging: Path) -> tuple[Path, Path]:
     return target_dir / 'libmagic.so.1', target_dir / 'magic.mgc'
 
 
+def _repository_url() -> str:
+    """
+    :return: URL of the source repository (GitHub Actions: the repository that is built)
+    """
+    server = os.environ.get('GITHUB_SERVER_URL', '').strip()
+    repository = os.environ.get('GITHUB_REPOSITORY', '').strip()
+    if server and repository:
+        return f'{server}/{repository}'
+    return DEFAULT_REPOSITORY_URL
+
+
 def prepare_standalone(staging: Path = DEFAULT_STAGING_DIR) -> dict:
     """
     Creates the staging directory with client, profiles and build_info.json.
@@ -216,6 +234,7 @@ def prepare_standalone(staging: Path = DEFAULT_STAGING_DIR) -> dict:
         'base_version': version,
         'build_kind': build_kind,
         'commit': commit,
+        'repository': _repository_url(),
         'build_date': datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         'platform': sys.platform,
         'profiles': {
