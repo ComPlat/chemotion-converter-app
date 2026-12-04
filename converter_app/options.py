@@ -115,6 +115,6 @@ OPTIONS = {
 }
 
 def compose_options(rdf_path):
-    with open(rdf_path, 'r') as fp:  #
+    with open(rdf_path, 'r', encoding='utf-8') as fp:  #
         rdf_content = json.load(fp)
     return OPTIONS | {'rdf': rdf_content}

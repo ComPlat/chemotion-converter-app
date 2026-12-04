@@ -12,7 +12,6 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-import git
 import astropy.units as u
 
 from converter_app.writers.jcamp import JcampWriter
@@ -105,6 +104,14 @@ def run_conversion(converter, conversion_format):
 
 
 def load_public_profiles(profiles: Optional[str | Path] = None, data_files: Optional[str | Path] = None):
+    """
+    Test tooling only (test_manager): clones profiles and test data files from
+    chemotion_saurus. Needs GitPython (dev extra) and a git executable.
+    The application itself installs public profiles via converter_app.standalone.
+    """
+    # GitPython raises ImportError at import time if no git executable is installed,
+    # so it must never be imported at module level.
+    import git  # pylint: disable=import-outside-toplevel
     with tempfile.TemporaryDirectory() as t:
         # Clone into temporary dir
         git.Repo.clone_from('https://github.com/ComPlat/chemotion_saurus.git', t, branch='added_data_files', depth=1)

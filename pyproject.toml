@@ -46,7 +46,6 @@ dependencies = [
     "xmltodict==1.*",
     "binaryparser @ git+https://github.com/ComPlat/BinaryParser.git@v1.4.0",
     "rdflib==7.*",
-    "GitPython==3.1.*",
     "requests==2.32.*",
     "click==8.3.*",
     "jsonpatch==1.33",

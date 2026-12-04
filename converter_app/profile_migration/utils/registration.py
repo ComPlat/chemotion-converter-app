@@ -240,5 +240,5 @@ class Migrations:
         if 'isDefaultProfile' in profile.data:
             del profile.data['isDefaultProfile']
 
-        with open(file_path, 'w') as fp:
+        with open(file_path, 'w', encoding='utf-8') as fp:
             json.dump(profile.data, fp, sort_keys=True, indent=4)
