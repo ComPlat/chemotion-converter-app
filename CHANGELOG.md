@@ -152,22 +152,24 @@ Round 2 (follow-up questions):
 
 ### Related changes in chemotion-converter-profiles
 
-Branch `standaloneAndMoreDocu`, not committed yet.
+Pull request ComPlat/chemotion-converter-profiles#14 (branch `standaloneAndMoreDocu`).
 
 - New `profile_manager/standalone_release.py`:
   - At docs build time, one GitHub API call lists the chemotion-converter-app releases. It uses `GITHUB_TOKEN` if set; `STANDALONE_RELEASES_JSON` supplies fixture data for a local preview.
-  - Releases are matched by the fixed asset names; drafts and releases without assets are skipped.
-  - At most 10 regular releases are shown, plus the rolling `dev-build` as "main – development build" (date from the assets' `updated_at`, short commit from `target_commitish`).
+  - Releases are matched by the fixed asset names; drafts and releases without assets are skipped. They are sorted by the full publication timestamp, so two releases on the same day are ordered correctly.
+  - At most 10 regular releases are shown, plus the rolling `dev-build` as "Development build (master)" (date from the assets' `updated_at`, short commit from `target_commitish`).
   - Failures show "coming soon" and never break the build.
 - Website UI:
   - The download card in "Documentation & downloads" stays compact like the other cards: short text, latest version, and a "Downloads & versions →" button.
   - All details are in a modal: a native `<dialog>` opened via invoker commands (`command="show-modal"`, works without JS), with a JS fallback and backdrop-click close in `docs/assets/app.js`.
-  - A version dropdown (choose a specific release or `main`) with optgroups Releases / Development and one pre-rendered panel per release. Each panel shows size and SHA-256 from the API `digest`; the dev build links the live `SHA256SUMS` instead, because its assets are replaced on every push.
+  - A version dropdown (choose a specific release or the development build of `master`) with optgroups Releases / Development and one pre-rendered panel per release. Each panel shows size and SHA-256 from the API `digest`; the dev build links the live `SHA256SUMS` instead, because its assets are replaced on every push.
   - Notes on SmartScreen (until signed; `WINDOWS_SIGNED` flag), `chmod +x`, and offline use: data lives in `~/.ChemConverter`, and GitHub is only contacted by `update-profiles`.
   - No third-party requests from the page (GDPR): data is fetched at build time and the page only has plain links.
   - Binaries are hosted as GitHub Release assets of chemotion-converter-app, not in the profiles repository (100 MB git file limit, 1 GB Pages limit).
 - New `profile_manager/profiles_bundle.py`: `build_index` generates `docs/atch/server/profiles-public.zip`, served by GitHub Pages. It is about 0.9 MB, holding 55 profiles plus `manifest.json` (format, repo, commit, built_at, count, per-file SHA-256), and replaces the 117 MB codeload download.
 - Template placeholders `STANDALONE_STATUS` / `STANDALONE_CARD` / `STANDALONE_DIALOG`, CSS in `docs/global.css`, `GITHUB_TOKEN` passed by the Pages workflow, and an updated `CLAUDE.md`.
+- Pages workflow: a daily scheduled rebuild picks up new app releases and dev builds (decision: daily schedule only, no cross-repo dispatch token), and the deployment is refused unless `profiles-public.zip` exists and matches its manifest.
+- Review decisions on that PR: the dev build is labelled "Development build (master)" because `dev-build.yml` publishes from `master`.
 
 Code signing (planning only; nothing implemented beyond the disabled placeholder step):
 
@@ -185,5 +187,5 @@ Code signing (planning only; nothing implemented beyond the disabled placeholder
 2. Merge and deploy the chemotion-converter-profiles branch so that `profiles-public.zip` goes live (builds then stop falling back to the codeload archive).
 3. First tagged release (`v<version>` matching `pyproject.toml`).
 4. Code signing (see above), then enable the Windows signing step.
-5. Optional: a daily or dispatch trigger for the Pages build of chemotion-converter-profiles, so new app releases appear on the website without a profiles commit.
+5. Website freshness: new app releases and dev builds appear on the website after the daily Pages rebuild (up to 24 h). GitHub pauses scheduled workflows after 60 days without repository activity.
 6. Fix profile `15400217`, which fails schema validation (data issue in chemotion-converter-profiles).
