@@ -1,0 +1,38 @@
+# Same bytes on Windows, WSL and Linux: text files are stored AND checked out with LF.
+# eol=lf overrides core.autocrlf (Git for Windows sets it to true system-wide), so a working
+# tree shared by Windows Git and WSL Git no longer shows phantom CRLF diffs.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Instrument sample files and expected reader/profile results are test data: keep them
+# byte-exact, never convert line endings (some instruments write CRLF on purpose, others
+# mixed or binary formats).
+test_static/test_files/** -text
+test_static/a/** -text
+test_files/** -text
+test_manager/profile_results/** -text
+test_manager/reader_results/** -text
+
+# Binary formats elsewhere in the repo.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.bmp binary
+*.ico binary
+*.tif binary
+*.tiff binary
+*.zip binary
+*.gz binary
+*.xz binary
+*.7z binary
+*.xls binary
+*.xlsx binary
+*.exe binary
+*.woff binary
+*.woff2 binary
