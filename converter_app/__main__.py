@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 import re
 import shutil
 import sys
@@ -17,27 +18,73 @@ from werkzeug.datastructures import FileStorage
 
 from converter_app.app import create_app
 from converter_app.profile_migration.utils.registration import Migrations
-from converter_app.utils import get_app_root, run_conversion, load_public_profiles
+from converter_app import standalone
+from converter_app.utils import get_app_root, run_conversion
 from converter_app.converters import Converter
-from converter_app.models import File, Profile
+from converter_app.models import File
 from converter_app.readers import Readers
 from converter_app.validation import validate_profile
 
 os.environ["TYPEGUARD_DISABLE"] = "1"
 
 
-def copy_profiles(profile_dir: Path | str):
-    if isinstance(profile_dir, str):
-        profile_dir = Path(profile_dir)
-    root = get_app_root() / 'profiles'
-    if not root.exists():
+class HideDevServerWarning(logging.Filter):
+    """
+    Drops werkzeug's "This is a development server" warning: the local GUI is
+    meant to run on the development server (bound to 127.0.0.1 only).
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return 'This is a development server' not in record.getMessage()
+
+
+def run_local_gui(admin_only: bool, port: int | None, no_browser: bool):
+    """
+    Starts the local web GUI (Flask development server bound to 127.0.0.1).
+
+    :param admin_only: True serves only the profile editor (edit-cli-profiles)
+    :param port: port given with --port, None = 5000 with fallback to a free port
+    :param no_browser: do not open a web browser
+    """
+    standalone.ensure_cli_profiles(click.echo)
+
+    chosen_port, running = standalone.choose_port(port)
+    if running is not None:
+        path = '/admin' if admin_only and running.get('host_mode') else '/'
+        url = f'http://{standalone.LOCAL_HOST}:{chosen_port}{path}'
+        click.echo(f'ChemConverter is already running at {url}')
+        if not no_browser:
+            webbrowser.open(url)
         return
-    for t in os.listdir(root):
-        dst = profile_dir / t
-        src = root / t
-        if not dst.exists():
-            ProfileFile.convert_path_to_profile(src)
-            shutil.copy2(src, dst)
+    if chosen_port is None:
+        raise click.ClickException(f'Port {port} is used by another program. Choose another one with --port.')
+    if port is None and chosen_port != standalone.DEFAULT_PORT:
+        click.echo(f'Port {standalone.DEFAULT_PORT} is in use, using port {chosen_port} instead.')
+
+    app = create_app(True, not admin_only)
+    url = f'http://{standalone.LOCAL_HOST}:{chosen_port}/'
+    click.echo('=' * 72)
+    click.echo(f' ChemConverter {standalone.version_string()}')
+    click.echo(f' Open {url} in your web browser.')
+    click.echo(f' Profiles: {standalone.cli_profile_dir()}')
+    click.echo(f' Log file: {os.environ.get("LOG_FILE", "")}')
+    click.echo(' Close this window or press Ctrl+C to stop the converter.')
+    click.echo('=' * 72)
+
+    logging.getLogger('werkzeug').addFilter(HideDevServerWarning())
+    if not no_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    app.run(host=standalone.LOCAL_HOST, port=chosen_port)
+
+
+def print_version(ctx, _param, value):
+    """
+    Click callback for --version
+    """
+    if not value or ctx.resilient_parsing:
+        return
+    click.echo(standalone.version_text())
+    ctx.exit()
 
 
 # ----------------------------
@@ -94,21 +141,22 @@ class OutputType(click.Choice):
 # ----------------------------
 # Main CLI Group
 # ----------------------------
+port_option = click.option('--port', type=click.IntRange(1, 65535), default=None,
+                           help=f'Port of the local web GUI [default: {standalone.DEFAULT_PORT}, '
+                                f'or a free port if it is in use]')
+no_browser_option = click.option('--no-browser', is_flag=True, help='Do not open a web browser')
+
+
 @click.group(invoke_without_command=True)
+@click.option('--version', is_flag=True, expose_value=False, is_eager=True, callback=print_version,
+              help='Show the version and exit.')
+@port_option
+@no_browser_option
 @click.pass_context
-def cli(ctx):
+def cli(ctx, port, no_browser):
     """Run the Converter in web browser"""
     if ctx.invoked_subcommand is None:
-        if not Profile.cli_profiles_dir.exists():
-            load_public_profiles(Profile.cli_profiles_dir / 'cli')
-        copy_profiles(Profile.cli_profiles_dir / 'cli')
-        app = create_app(True, True)
-
-        def open_browser():
-            webbrowser.open("http://127.0.0.1:5000")
-
-        threading.Timer(1.0, open_browser).start()
-        app.run(host='127.0.0.1', port=5000)
+        run_local_gui(False, port, no_browser)
 # ----------------------------
 # Main dev Group
 # ----------------------------
@@ -122,18 +170,48 @@ def dev():
 # Edit CLI Profiles
 # ----------------------------
 @cli.command()
-def edit_cli_profiles():
+@port_option
+@no_browser_option
+def edit_cli_profiles(port, no_browser):
     """Run the profile editor in web browser"""
-    if not Profile.cli_profiles_dir.exists():
-        load_public_profiles(Profile.cli_profiles_dir / 'cli')
-    copy_profiles(Profile.cli_profiles_dir / 'cli')
-    app = create_app(True)
+    run_local_gui(True, port, no_browser)
 
-    def open_browser():
-        webbrowser.open("http://127.0.0.1:5000")
 
-    threading.Timer(1.0, open_browser).start()
-    app.run(host='127.0.0.1', port=5000)
+# ----------------------------
+# Update public profiles
+# ----------------------------
+@cli.command()
+@click.option('--overwrite', is_flag=True,
+              help='Replace local copies of the public profiles (local changes to them are lost) '
+                   'and restore deleted ones.')
+@click.option('--ref', default=standalone.DEFAULT_PROFILES_REF, show_default=True,
+              help='Branch, tag or commit of the profiles repository')
+@click.option('--repo', default=standalone.DEFAULT_PROFILES_REPO, show_default=True,
+              help='GitHub repository with the public profiles')
+def update_profiles(overwrite, ref, repo):
+    """Download the latest public profiles (HTTPS, no git needed)"""
+    try:
+        result = standalone.update_profiles(repo, ref, overwrite, click.echo)
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        raise click.ClickException(f'Updating the public profiles failed: {type(e).__name__}: {e}')
+    click.echo(f'Added: {len(result["added"])}, replaced: {len(result["replaced"])}, '
+               f'unchanged: {len(result["skipped"])} -> {standalone.cli_profile_dir()}')
+
+
+# ----------------------------
+# Licenses
+# ----------------------------
+@cli.command()
+@click.option('-o', '--output', type=click.Path(dir_okay=False, writable=True, path_type=Path),
+              help='Write the text to this file instead of the terminal')
+def licenses(output):
+    """Show the license, the source code location and the third-party notices"""
+    text = standalone.licenses_text()
+    if output:
+        output.write_text(text, encoding='utf-8')
+        click.echo(f'Written to {output}')
+    else:
+        click.echo(text)
 
 
 # ----------------------------
@@ -183,9 +261,7 @@ def new_reader(name, priority, profile, test_file):
               help='Output type')
 def convert(input_file, output):
     """Convert a File -> Output will be in the same directory as the input file!"""
-    if not Profile.cli_profiles_dir.exists():
-        load_public_profiles(Profile.cli_profiles_dir / 'cli')
-        copy_profiles(Profile.cli_profiles_dir / 'cli')
+    standalone.ensure_cli_profiles(lambda msg: click.echo(msg, err=True))
 
     with open(input_file, 'rb') as f:
         content_type, _ = mimetypes.guess_type(input_file.name)

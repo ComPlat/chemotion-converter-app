@@ -35,7 +35,6 @@ dependencies = [
     "Werkzeug==3.*",
     "jcamp==1.2.2",
     "PyMuPDF==1.26.7",
-    "pylint==4.*",
     "str2bool==1.*",
     "opusFC==1.*",
     "referencing==0.37.*",
@@ -46,7 +45,6 @@ dependencies = [
     "xmltodict==1.*",
     "binaryparser @ git+https://github.com/ComPlat/BinaryParser.git@v1.4.0",
     "rdflib==7.*",
-    "GitPython==3.1.*",
     "requests==2.32.*",
     "click==8.3.*",
     "jsonpatch==1.33",
@@ -59,6 +57,7 @@ dependencies = [
 prod = [
 ]
 dev = [
+    "pylint==4.*",
     "coverage",
     "pytest",
     "pytest-dotenv",
@@ -69,8 +68,7 @@ dev = [
     "setuptools",
     "jinja2",
     "pytest-timeout",
-    "pyinstaller",
-    "pip-licenses"
+    "pyinstaller"
 ]
 
 [project.urls]

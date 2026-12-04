@@ -42,7 +42,9 @@ def create_app(is_local_cli_admin = False, is_local_cli = False) -> flask.Flask:
         os.environ['IS_CLI'] = '1'
         if is_local_cli:
             os.environ['IS_CLI_HOST'] = '1'
-        os.environ['LOG_FILE'] = Path(os.getcwd()).joinpath('converter_app.log').__str__()
+        log_file = cli_home_path().joinpath('converter_app.log')
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        os.environ['LOG_FILE'] = str(log_file)
     else:
         dotenv.load_dotenv(Path().cwd() / '.env')
     rdf_json_path = refresh_rdf_summery()

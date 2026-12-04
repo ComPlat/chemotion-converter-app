@@ -1,0 +1,128 @@
+# Rolling development build: every push to master rebuilds both executables and
+# replaces the assets of the prerelease "dev-build". The tag is moved to the new
+# commit; the release stays a prerelease and is never marked "latest", so
+# releases/latest keeps pointing to the newest stable release.
+# Only the latest development build is kept (assets are replaced in place).
+#
+# Requirements: GitHub "immutable releases" must stay disabled for this
+# repository, and no tag ruleset may block force-moving the "dev-build" tag.
+name: Dev build
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.repository == 'ComPlat/chemotion-converter-app' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/_build.yml
+    with:
+      build-kind: dev
+      retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # move the tag, edit the release, upload assets
+      id-token: write      # build provenance attestation
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: dev-build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download executables
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ChemConverterApp-*
+          path: release
+          merge-multiple: true
+
+      - name: Download third-party license reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: third-party-licenses-*
+          path: licenses-input
+
+      - name: License files
+        # LICENSE.txt: license of the application; THIRD_PARTY_NOTICES.txt: merged notices of both platforms
+        run: |
+          cp LICENSE release/LICENSE.txt
+          python3 -I build_utils/third_party_licenses.py render \
+            licenses-input/third-party-licenses-linux/third_party_licenses.json \
+            licenses-input/third-party-licenses-windows/third_party_licenses.json \
+            -o release/THIRD_PARTY_NOTICES.txt
+
+      - name: Create checksums
+        working-directory: release
+        run: |
+          sha256sum ChemConverterApp-linux-x86_64 ChemConverterApp-windows-x64.exe \
+            LICENSE.txt THIRD_PARTY_NOTICES.txt > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/ChemConverterApp-linux-x86_64
+            release/ChemConverterApp-windows-x64.exe
+
+      - name: Write release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          PROFILES_REPO: ${{ needs.build.outputs.profiles-repo }}
+          PROFILES_REF: ${{ needs.build.outputs.profiles-ref }}
+          PROFILES_SHA: ${{ needs.build.outputs.profiles-sha }}
+          PROFILES_SOURCE: ${{ needs.build.outputs.profiles-source }}
+          PROFILES_BUILT_AT: ${{ needs.build.outputs.profiles-built-at }}
+          CLIENT_VERSION: ${{ needs.build.outputs.client-version }}
+        run: |
+          if [ -n "$PROFILES_SHA" ]; then
+            profiles="[${PROFILES_REPO}@${PROFILES_SHA:0:7}](${GITHUB_SERVER_URL}/${PROFILES_REPO}/tree/${PROFILES_SHA})"
+          else
+            profiles="${PROFILES_REPO} (commit unknown)"
+          fi
+          profiles="${profiles} (\`${PROFILES_REF}\`, source: ${PROFILES_SOURCE}${PROFILES_BUILT_AT:+, built ${PROFILES_BUILT_AT}})"
+          cat > notes.md <<EOF
+          Rolling development build of \`master\` -- **not a stable release**, it is replaced on every push.
+
+          - Version: \`${VERSION}\`
+          - Commit: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}
+          - Built: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+          - Public profiles: ${profiles}
+          - Client: \`@complat/chemotion-converter-client@${CLIENT_VERSION}\`
+
+          Verify a download: \`sha256sum -c SHA256SUMS --ignore-missing\` or
+          \`gh attestation verify <file> --repo ${GITHUB_REPOSITORY}\`
+          EOF
+          cat notes.md
+
+      - name: Move tag and update prerelease
+        run: |
+          set -euo pipefail
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push -f origin "refs/tags/${TAG}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --prerelease --latest=false --title "Development build" --notes-file notes.md
+          else
+            gh release create "$TAG" --verify-tag --prerelease --latest=false --title "Development build" --notes-file notes.md
+          fi
+          # the website reads the commit from target_commitish (full SHA)
+          gh release edit "$TAG" --target "$GITHUB_SHA"
+          gh release upload "$TAG" --clobber \
+            release/ChemConverterApp-linux-x86_64 \
+            release/ChemConverterApp-windows-x64.exe \
+            release/LICENSE.txt \
+            release/THIRD_PARTY_NOTICES.txt \
+            release/SHA256SUMS

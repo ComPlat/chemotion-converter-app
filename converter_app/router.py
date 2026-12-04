@@ -25,6 +25,7 @@ from converter_app.models import File, Profile
 from converter_app.options import compose_options
 from converter_app.profile_migration.utils.registration import Migrations
 from converter_app.readers import READERS as registry
+from converter_app.standalone import DIST_NAME, version_string
 from converter_app.utils import checkpw, run_conversion, get_app_root, str_to_bool, FunctionTimer
 from converter_app.validation import validate_profile
 
@@ -69,6 +70,25 @@ def validate_ontology(ontology):
 
 
 is_shutdown = False
+
+# Backend URL compiled into older client builds; replaced by a relative URL when
+# the client is served, so the local GUI works on any port.
+BAKED_CLIENT_BACKEND_URL = '"http://127.0.0.1:5000"'
+
+
+def send_client_file(full_path: Path):
+    """
+    Sends a file of the bundled client. JavaScript bundles still containing the
+    compiled-in backend URL are rewritten to use relative URLs.
+    """
+    if full_path.suffix == '.js':
+        content = full_path.read_text(encoding='utf-8')
+        if BAKED_CLIENT_BACKEND_URL in content:
+            return Response(content.replace(BAKED_CLIENT_BACKEND_URL, '""'),
+                            mimetype='application/javascript')
+    return send_file(full_path)
+
+
 def get_clients() -> dict[str,str] | None:
     """
     opens (plain) htpasswd file for the clients. Generates dict
@@ -173,6 +193,14 @@ def converting_router(app: Flask, auth: HTTPBasicAuth):
                 global is_shutdown
                 is_shutdown = False
 
+        @app.route('/standalone-info', methods=['GET'])
+        def standalone_info():
+            '''
+            Identifies a running local ChemConverter (used to avoid starting a second instance)
+            '''
+            return jsonify({'app': DIST_NAME, 'version': version_string(),
+                            'host_mode': bool(os.getenv('IS_CLI_HOST', False))})
+
         @app.route("/shutdown", methods=["POST", "GET"])
         def shutdown():
             global is_shutdown
@@ -194,14 +222,14 @@ def converting_router(app: Flask, auth: HTTPBasicAuth):
             full_path = admin_root / filename
             if not full_path.exists():
                 raise NotFound()
-            return send_file(full_path)
+            return send_client_file(full_path)
 
         @app.route("/<string:filename>")
         def assets(filename):
             full_path = index_root / filename
             if not full_path.exists():
                 raise NotFound()
-            return send_file(full_path)
+            return send_client_file(full_path)
 
 
     @app.route('/client', methods=['GET'])

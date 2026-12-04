@@ -30,7 +30,7 @@ class Dataset:
 
         if datasets_path.exists():
             for file_path in Path.iterdir(datasets_path):
-                dataset_data = json.loads(file_path.read_text())
+                dataset_data = json.loads(file_path.read_text(encoding='utf-8'))
                 yield cls(dataset_data, dataset_data['ols'])
         return []
 

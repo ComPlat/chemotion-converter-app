@@ -1,5 +1,6 @@
 import json
-from urllib.error import URLError
+import logging
+import sys
 
 from rdflib import Graph, Namespace
 from rdflib.namespace import RDF, RDFS
@@ -8,6 +9,11 @@ from converter_app.utils import get_app_root
 
 import requests
 import xml.etree.ElementTree as ET
+
+logger = logging.getLogger(__name__)
+
+# Timeout (seconds) for each request of the online vocabulary refresh
+RDF_REQUEST_TIMEOUT = 15
 
 def prepare_entry(st, ontology_prefix):
     name = st.attrib.get("name")
@@ -32,7 +38,7 @@ def prepare_entry(st, ontology_prefix):
 
 def get_xml_property_list():
     url = "https://www.w3.org/2001/XMLSchema.xsd"
-    response = requests.get(url)
+    response = requests.get(url, timeout=RDF_REQUEST_TIMEOUT)
     response.raise_for_status()
 
     # Parse XML
@@ -70,6 +76,25 @@ def get_xml_property_list():
 
 
 def refresh_rdf_summery():
+    """
+    Builds rdf_terms_info.json from the online RDF/RDFS/XSD vocabularies.
+    The standalone (frozen) build never goes online and always uses the bundled
+    rdf_terms_info_default.json; so does every failure of the online refresh.
+
+    :return: path of the JSON file to use
+    """
+    default_path = get_app_root() / 'converter_app/rdf/rdf_terms_info_default.json'
+    if getattr(sys, 'frozen', False):
+        return default_path
+    try:
+        return _refresh_rdf_summery_online()
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        logger.warning('Online RDF vocabulary refresh failed, using the bundled default: %s: %s',
+                       type(e).__name__, e)
+        return default_path
+
+
+def _refresh_rdf_summery_online():
     # Load RDF vocabulary
     urls = [
         "http://www.w3.org/1999/02/22-rdf-syntax-ns.rdf",
@@ -78,11 +103,10 @@ def refresh_rdf_summery():
     rdf_json_path = get_app_root() / 'converter_app/rdf/rdf_terms_info.json'
 
     g = Graph()
-    try:
-        for url in urls:
-            g.parse(url, format="xml")
-    except URLError:
-        return get_app_root() / 'converter_app/rdf/rdf_terms_info_default.json'
+    for url in urls:
+        response = requests.get(url, timeout=RDF_REQUEST_TIMEOUT)
+        response.raise_for_status()
+        g.parse(data=response.content, format="xml", publicID=url)
 
     def split_namespace(uri):
         uri = str(uri)
@@ -124,6 +148,6 @@ def refresh_rdf_summery():
     terms_info += get_xml_property_list()
 
 
-    with open(rdf_json_path, 'w') as fp:
+    with open(rdf_json_path, 'w', encoding='utf-8') as fp:
         json.dump(terms_info, fp)
     return rdf_json_path

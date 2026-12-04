@@ -1,0 +1,12 @@
+{
+  "client": {
+    "npm_package": "@complat/chemotion-converter-client",
+    "version": "0.16.2",
+    "integrity": "sha512-ZxdNwRjFQQ1tpGk1n30rdaKnRqWJcnVhFSrU39r49f9qKUlnfsE0g6N25OlRPPSPAdohFJ73nPV1xsQ4hzguxQ=="
+  },
+  "profiles": {
+    "repo": "ComPlat/chemotion-converter-profiles",
+    "ref": "main",
+    "pages_zip_url": "https://complat.github.io/chemotion-converter-profiles/atch/server/profiles-public.zip"
+  }
+}
