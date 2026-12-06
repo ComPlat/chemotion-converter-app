@@ -67,6 +67,16 @@
       "match": ["^vcruntime\\d+(_\\d+)?(-[0-9a-f]+)?\\.dll$", "^msvcp\\d+(_\\d+)?(-[0-9a-f]+)?\\.dll$", "^concrt\\d+(-[0-9a-f]+)?\\.dll$"],
       "note": "Microsoft Distributable Code redistributed as part of CPython for Windows; see the 'Additional Conditions for this Windows binary build' in the CPython license text.",
       "texts": []
+    },
+    {
+      "id": "ucrt",
+      "name": "Microsoft Universal C Runtime (ucrtbase.dll, api-ms-win-*.dll)",
+      "license": "LicenseRef-MSVC-Redistributable",
+      "url": "https://learn.microsoft.com/cpp/windows/universal-crt-deployment",
+      "platforms": ["win32"],
+      "match": ["^ucrtbase\\.dll$", "^api-ms-win-[a-z0-9-]+\\.dll$"],
+      "note": "Windows operating system component (part of every Windows 10/11 installation) that PyInstaller always collects from the build machine's System32 for older Windows versions; Microsoft Distributable Code, see the 'Additional Conditions for this Windows binary build' in the CPython license text.",
+      "texts": []
     }
   ]
 }

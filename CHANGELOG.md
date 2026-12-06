@@ -195,6 +195,23 @@ They missed every non-pip component and were neither bundled nor attached to rel
 - Kept in the executable, and listed in the notices: GitPython, gitdb, smmap, pytest, pluggy,
   iniconfig, setuptools and wheel. Third-party libraries import them, and `load_public_profiles`
   imports git lazily.
+- **Fixed** Windows runtime DLLs taken from the runner's Java JDK (found by the license gate in
+  CI run 47364906028; the earlier green Windows executable contained the same DLLs):
+  - The runner's PATH lists tool caches (Temurin JDK) before System32. PyInstaller always
+    collects `MSVCP140.dll`, `ucrtbase.dll` and the `api-ms-win-*.dll` API sets, so it bundled
+    the JDK's private copies.
+  - The Windows "Build executable" step now runs PyInstaller with a minimal PATH: the
+    setup-python directory and its `Scripts`, `System32`, `Windows` and `System32\Wbem`.
+  - The supplement regexes are matched case-insensitively (PyInstaller writes `MSVCP140.dll`,
+    the patterns are lower case).
+  - New supplement component `ucrt` (Microsoft Universal C Runtime: `ucrtbase.dll`,
+    `api-ms-win-*.dll`), treated like the MSVC runtime: `LicenseRef-MSVC-Redistributable`
+    (system library), no own license text, conditions in the CPython license text.
+  - New gate rule (Windows only): a bundled binary must come from the interpreter (base or venv
+    prefix), an installed Python distribution (site-packages), `%SystemRoot%\System32` or the
+    staging folder. Any other source fails the build, even if its license is known.
+  - Unit checks for the case-insensitive matching, the `ucrt` component and the source rule
+    (a JDK-sourced `MSVCP140.dll` fails).
 
 Decisions:
 
@@ -213,6 +230,7 @@ Decisions:
 | 10 | pybind11 (runtime dependency, never imported)? | Keep it as a runtime dependency. |
 | 11 | Full license texts in the repository JSON (about 1.1 MB)? | Keep them. |
 | 12 | GUI of a plain `pip install` returns HTTP 500 (`client_build/` is not part of the Python package)? | Separate topic later (see open risks and next steps). |
+| 13 | Windows build bundled runtime DLLs from the runner's Java JDK (on PATH before System32)? | Build with a PATH without foreign tool caches so the runtime comes from System32; keep `MSVCP140.dll` bundled as the MSVC runtime (system library); attribute the UCRT DLLs the same way because PyInstaller still bundles them; fail the build if a Windows binary comes from anywhere other than Python, site-packages, System32 or the staging folder. |
 
 ### Not yet verified / open risks
 

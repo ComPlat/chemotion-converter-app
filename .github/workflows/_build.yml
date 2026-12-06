@@ -214,8 +214,18 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install ".[dev]"
 
+      # PyInstaller resolves DLL dependencies via PATH. The runner's PATH lists
+      # tool caches (e.g. the Temurin JDK) before System32, which made it bundle
+      # the JDK's private copies of MSVCP140.dll / ucrtbase.dll / api-ms-win-*.dll.
+      # Build with a minimal PATH (setup-python + Windows system directories) so
+      # the runtime comes from System32; the license gate rejects any binary
+      # taken from another directory.
       - name: Build executable
-        run: pyinstaller --noconfirm ChemConverterApp.spec
+        run: |
+          python_dir="$(cygpath -u "${pythonLocation}")"
+          export PATH="${python_dir}:${python_dir}/Scripts:/c/Windows/System32:/c/Windows:/c/Windows/System32/Wbem"
+          echo "PATH=${PATH}"
+          pyinstaller --noconfirm ChemConverterApp.spec
 
       - name: Rename executable
         run: |

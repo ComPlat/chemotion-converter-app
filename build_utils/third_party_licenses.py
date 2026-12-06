@@ -48,6 +48,9 @@ from typing import Optional
 
 LICENSES_DIR = Path(__file__).resolve().parent / 'licenses'
 ROOT_DIR = Path(__file__).resolve().parent.parent
+# supplement components without own license text: their conditions are part of the
+# CPython license text ('Additional Conditions for this Windows binary build')
+CPYTHON_COVERED_COMPONENTS = ('msvc-runtime', 'ucrt')
 APP_DIST = 'chemotion-converter-app'
 APP_REPOSITORY = 'ComPlat/chemotion-converter-app'
 RELEASE_WORKFLOW = 'release.yml'
@@ -589,6 +592,31 @@ def _is_within(path: str, directory: Path) -> bool:
     return path == directory or path.startswith(directory.rstrip(os.sep) + os.sep)
 
 
+def match_supplement(filename: str, supplement: list[dict]) -> Optional[str]:
+    """
+    :return: id of the first supplement component matching the file name, or None
+             (case-insensitive: Windows DLL names come in any case, e.g. MSVCP140.dll)
+    """
+    for component in supplement:
+        if any(re.search(pattern, filename, re.IGNORECASE) for pattern in component['match']):
+            return component['id']
+    return None
+
+
+def allowed_binary_dirs(staging: Path) -> Optional[list[Path]]:
+    """
+    Directories a bundled Windows binary may be taken from, besides the files of installed
+    Python distributions: the interpreter (base and venv prefix), the staging folder and
+    System32. Anything else (e.g. a JDK or another tool earlier on PATH) is a build-host leak.
+
+    :return: the directories, or None if the platform is not checked
+    """
+    if not sys.platform.startswith('win'):
+        return None
+    system_root = Path(os.environ.get('SystemRoot', r'C:\Windows'))
+    return [Path(sys.base_prefix), Path(sys.prefix), staging, system_root / 'System32']
+
+
 def collect_components(analysis, staging: Path) -> tuple[list[dict], list[str]]:
     # pylint: disable=too-many-locals
     """
@@ -605,14 +633,18 @@ def collect_components(analysis, staging: Path) -> tuple[list[dict], list[str]]:
     staging = staging.resolve()
     root = ROOT_DIR.resolve()
 
-    dists, supplement_hits, unattributed = {}, set(), []
+    allowed_dirs = allowed_binary_dirs(staging)
+
+    dists, supplement_hits, unattributed, foreign = {}, set(), [], []
     for dest, src, typecode in _toc_entries(analysis):
         resolved = os.path.normcase(str(Path(src).resolve()))
-        filename = Path(dest).name
-        hit = next((c['id'] for c in supplement if any(re.search(p, filename) for p in c['match'])), None)
+        hit = match_supplement(Path(dest).name, supplement)
         if hit:
             supplement_hits.add(hit)
         owner = owners.get(resolved)
+        if owner is None and allowed_dirs is not None and typecode in ('BINARY', 'EXTENSION') \
+                and not any(_is_within(resolved, d) for d in allowed_dirs):
+            foreign.append(f'{dest} ({src})')
         if owner is not None:
             dists[canonical(owner.metadata['Name'])] = owner
         elif hit or _is_within(resolved, base_prefix) or _is_within(resolved, staging) \
@@ -623,6 +655,8 @@ def collect_components(analysis, staging: Path) -> tuple[list[dict], list[str]]:
 
     errors = [f'Bundled binary not attributable to any component (add it to '
               f'build_utils/licenses/supplement.json): {u}' for u in sorted(set(unattributed))]
+    errors += [f'Bundled binary taken from an unexpected directory (only Python, site-packages, '
+               f'System32 and the staging folder are allowed; check PATH): {f}' for f in sorted(set(foreign))]
 
     components = [cpython_component(staging.parent / 'license-cache'), pyinstaller_component()]
     for name in sorted(dists):
@@ -692,7 +726,7 @@ def apply_gate(components: list[dict], policy: Optional[Policy] = None) -> tuple
             pending = sorted({policy.normalize(i) for i in license_ids(used) if policy.status(i) == 'pending'})
             warnings.append(f'{label}: {", ".join(pending)} pending review (not on the allowlist yet)')
         if component['kind'] != 'data' and not component.get('texts'):
-            if component['id'] == 'msvc-runtime':
+            if component['id'] in CPYTHON_COVERED_COMPONENTS:
                 continue  # conditions are part of the CPython license text
             errors.append(f'{label}: no license text found')
     return errors, warnings
