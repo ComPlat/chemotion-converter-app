@@ -65,8 +65,9 @@ a.datas += [
 
 pyz = PYZ(a.pure)
 
-# Python UTF-8 mode: files are read/written as UTF-8 by default, also on Windows (cp1252 locale)
-runtime_options = [('X utf8_mode=1', None, 'OPTION')]
+# Python UTF-8 mode: files and stdio use UTF-8 by default, also on Windows (cp1252 locale).
+# The bootloader only recognizes the flag name 'utf8' ('X utf8_mode=1' is silently ignored).
+runtime_options = [('X utf8', None, 'OPTION')]
 
 exe = EXE(
     pyz,

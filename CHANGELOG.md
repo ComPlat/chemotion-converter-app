@@ -66,7 +66,7 @@ documentation website of
   - `convert`, the GUI and `edit-cli-profiles` now all seed profiles the same way.
 - `ChemConverterApp.spec`:
   - onefile with `upx=False` (fewer anti-virus false positives) and `console=True` (kept);
-  - Python UTF-8 mode (`X utf8_mode=1`);
+  - Python UTF-8 mode (`X utf8`);
   - bundled content comes from the staging folder `build/standalone/`, so the tracked `client_build/` is no longer overwritten;
   - `collect_submodules('converter_app')` as hidden imports.
 - Local GUI:
@@ -212,6 +212,10 @@ They missed every non-pip component and were neither bundled nor attached to rel
     staging folder. Any other source fails the build, even if its license is known.
   - Unit checks for the case-insensitive matching, the `ucrt` component and the source rule
     (a JDK-sourced `MSVCP140.dll` fails).
+- **Fixed** UTF-8 mode was never active in the executables: the spec set `X utf8_mode=1`, but the
+  PyInstaller bootloader only recognizes `X utf8` and silently ignored the option. On Windows,
+  `licenses` then crashed with `UnicodeEncodeError` (cp1252 stdout, e.g. `ł` in a license text);
+  found by the smoke test once the Windows build passed the license gate.
 
 Decisions:
 
