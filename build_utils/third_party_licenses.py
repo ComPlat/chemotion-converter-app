@@ -631,7 +631,9 @@ def collect_components(analysis, staging: Path) -> tuple[list[dict], list[str]]:
     owners = build_file_owner_map()
     base_prefix = Path(sys.base_prefix).resolve()
     staging = staging.resolve()
-    root = ROOT_DIR.resolve()
+    # only the application package itself; not the whole checkout, which may contain
+    # virtual environments (.build-venv, .venv*) whose unowned binaries must fail the gate
+    app_package = (ROOT_DIR / 'converter_app').resolve()
 
     allowed_dirs = allowed_binary_dirs(staging)
 
@@ -648,7 +650,7 @@ def collect_components(analysis, staging: Path) -> tuple[list[dict], list[str]]:
         if owner is not None:
             dists[canonical(owner.metadata['Name'])] = owner
         elif hit or _is_within(resolved, base_prefix) or _is_within(resolved, staging) \
-                or _is_within(resolved, root):
+                or _is_within(resolved, app_package):
             continue
         elif typecode in ('BINARY', 'EXTENSION'):
             unattributed.append(f'{dest} ({src})')

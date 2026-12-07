@@ -197,7 +197,8 @@ def main():
                         help='fail if no profiles are installed into the fresh home directory')
     parser.add_argument('command', nargs=argparse.REMAINDER, help='command to test (after --)')
     args = parser.parse_args()
-    cmd = [c for c in args.command if c != '--'] if args.command[:1] == ['--'] else args.command
+    # drop only the leading separator; later '--' belong to the tested command
+    cmd = args.command[1:] if args.command[:1] == ['--'] else list(args.command)
     if not cmd:
         parser.error('no command given')
     if Path(cmd[0]).exists():

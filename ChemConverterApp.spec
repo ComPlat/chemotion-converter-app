@@ -29,7 +29,8 @@ hiddenimports = ['numpy', 'yadg', 'yadg.extractors.eclab.techniques', 'fitz', 'o
 # readers and migrations are loaded dynamically (importlib), so PyInstaller would miss
 # their third-party imports (e.g. gcode_translator) without analysing them explicitly
 hiddenimports += collect_submodules('converter_app')
-runtime_hooks = []
+# first runtime hook: prints a 'please wait' notice before the slow application imports
+runtime_hooks = ['build_utils/pyi_rth_startup_notice.py']
 
 if sys.platform == "win32":
     # python-magic-bin ships libmagic and its database

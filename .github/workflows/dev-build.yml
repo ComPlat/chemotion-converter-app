@@ -16,13 +16,16 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: dev-build
-  cancel-in-progress: true
-
+# Two groups: a newer push cancels an older *build*, but never a running *publish*
+# (it moves the tag and replaces five assets one by one; cancelling it halfway
+# would leave a mix of two builds and a SHA256SUMS that does not match).
+# A queued publish is replaced by a newer one, so the newest build wins.
 jobs:
   build:
     if: github.repository == 'ComPlat/chemotion-converter-app' && github.ref == 'refs/heads/master'
+    concurrency:
+      group: dev-build-build
+      cancel-in-progress: true
     uses: ./.github/workflows/_build.yml
     with:
       build-kind: dev
@@ -31,6 +34,9 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: dev-build-publish
+      cancel-in-progress: false
     permissions:
       contents: write      # move the tag, edit the release, upload assets
       id-token: write      # build provenance attestation

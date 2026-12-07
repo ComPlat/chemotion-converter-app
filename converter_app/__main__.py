@@ -49,6 +49,13 @@ def run_local_gui(admin_only: bool, port: int | None, no_browser: bool):
     standalone.ensure_cli_profiles(click.echo)
 
     chosen_port, running = standalone.choose_port(port)
+    if running is not None and not admin_only and not running.get('host_mode'):
+        # a profile-editor-only instance (edit-cli-profiles) serves no converter GUI
+        if port is not None:
+            raise click.ClickException(f'Port {port} is used by a ChemConverter profile editor '
+                                       f'(edit-cli-profiles). Stop it or choose another port with --port.')
+        click.echo(f'A ChemConverter profile editor (edit-cli-profiles) runs on port {chosen_port}.')
+        chosen_port, running = standalone.find_free_port(), None
     if running is not None:
         path = '/admin' if admin_only and running.get('host_mode') else '/'
         url = f'http://{standalone.LOCAL_HOST}:{chosen_port}{path}'
@@ -155,6 +162,8 @@ no_browser_option = click.option('--no-browser', is_flag=True, help='Do not open
 @click.pass_context
 def cli(ctx, port, no_browser):
     """Run the Converter in web browser"""
+    # GUI options given before a subcommand are fallbacks for edit-cli-profiles
+    ctx.ensure_object(dict).update(port=port, no_browser=no_browser)
     if ctx.invoked_subcommand is None:
         run_local_gui(False, port, no_browser)
 # ----------------------------
@@ -172,9 +181,12 @@ def dev():
 @cli.command()
 @port_option
 @no_browser_option
-def edit_cli_profiles(port, no_browser):
+@click.pass_obj
+def edit_cli_profiles(group_options, port, no_browser):
     """Run the profile editor in web browser"""
-    run_local_gui(True, port, no_browser)
+    group_options = group_options or {}
+    run_local_gui(True, port if port is not None else group_options.get('port'),
+                  no_browser or bool(group_options.get('no_browser')))
 
 
 # ----------------------------

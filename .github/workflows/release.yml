@@ -2,8 +2,9 @@
 # builds both executables and publishes them as a GitHub Release with fixed
 # asset names, so that
 #   https://github.com/ComPlat/chemotion-converter-app/releases/latest/download/<asset>
-# always points to the newest stable release. Tags containing "-" (v2.0.0-rc1)
-# are published as prereleases and never become "latest".
+# always points to the newest stable release. Prerelease tags -- containing "-"
+# (v2.0.0-rc1) or a PEP 440 pre/dev segment (v2.0.0rc1, v2.0.0a1, v2.0.0b1,
+# v2.0.0.dev1) -- are published as prereleases and never become "latest".
 name: Release
 
 on:
@@ -142,8 +143,10 @@ jobs:
           set -euo pipefail
           assets=(release/ChemConverterApp-linux-x86_64 release/ChemConverterApp-windows-x64.exe
                   release/LICENSE.txt release/THIRD_PARTY_NOTICES.txt release/SHA256SUMS)
-          # tags containing "-" (e.g. v2.0.0-rc1) are prereleases and never "latest"
-          if [[ "$TAG" == *-* ]]; then
+          # prereleases never become "latest": tags containing "-" (v2.0.0-rc1) or a
+          # PEP 440 pre/dev segment (v2.0.0rc1, v2.0.0a1, v2.0.0b1, v2.0.0.dev1)
+          pep440_pre='[0-9][._]?(a|alpha|b|beta|c|rc|pre|preview|dev)[._]?[0-9]*([.+]|$)'
+          if [[ "$TAG" == *-* || "${TAG,,}" =~ $pep440_pre ]]; then
             flags=(--prerelease --latest=false)
           else
             flags=(--latest)

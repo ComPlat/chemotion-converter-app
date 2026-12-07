@@ -236,6 +236,56 @@ Decisions:
 | 12 | GUI of a plain `pip install` returns HTTP 500 (`client_build/` is not part of the Python package)? | Separate topic later (see open risks and next steps). |
 | 13 | Windows build bundled runtime DLLs from the runner's Java JDK (on PATH before System32)? | Build with a PATH without foreign tool caches so the runtime comes from System32; keep `MSVCP140.dll` bundled as the MSVC runtime (system library); attribute the UCRT DLLs the same way because PyInstaller still bundles them; fail the build if a Windows binary comes from anywhere other than Python, site-packages, System32 or the staging folder. |
 
+### Review of PR #259 (2026-12-07)
+
+All ten review comments were addressed:
+
+- **Fixed** `is_port_free` reported a port as busy for about 60 s after the converter stopped
+  (TIME_WAIT sockets on Linux/macOS). The probe now sets `SO_REUSEADDR` on non-Windows platforms,
+  like werkzeug's own server; Windows keeps `SO_EXCLUSIVEADDRUSE`.
+- **Fixed** parallel commands (e.g. several `convert` runs) could crash while seeding the profiles:
+  - the manifest and every profile copy are written through a unique temporary file
+    (`tempfile.mkstemp` in the target directory) instead of a fixed `*.tmp` name;
+  - the manifest is only rewritten when something changed;
+  - a failed seeding from the bundled profiles is a warning and never stops the command.
+- **Fixed** installations without bundled profiles retried a failed download on every command
+  (up to about 2 minutes of waiting each time). A failure is recorded in the manifest
+  (`download_failed`); the next automatic attempt waits 24 hours, `update-profiles` always tries
+  immediately, and the warning says so.
+- **Fixed** the check for a running instance could go through an HTTP proxy (`HTTP_PROXY`, Windows
+  system proxy) and miss the instance; the local probe now ignores proxy settings.
+- **Fixed** `dev-build.yml`: a newer push could cancel the publish job halfway (tag moved, only some
+  assets replaced, `SHA256SUMS` not matching). The build and publish jobs now have separate
+  concurrency groups; a newer push cancels an older build, but never a running publish.
+- **Fixed** `release.yml`: PEP 440 prerelease tags without a hyphen (`v2.0.0rc1`, `v2.0.0a1`,
+  `v2.0.0b1`, `v2.0.0.dev1`) were published as "latest"; they are now prereleases too.
+- **Fixed** `--port` / `--no-browser` given before `edit-cli-profiles` were silently ignored; they
+  are now passed through as fallbacks (values given after the subcommand take precedence).
+- **Fixed** starting the full GUI while a profile-editor-only instance (`edit-cli-profiles`) runs
+  opened the profile editor. Without `--port` a new instance starts on a free port; with `--port`
+  the command stops with a clear message.
+- **Fixed** the license gate exempted every file under the repository checkout, including virtual
+  environments such as `.build-venv`; only the `converter_app` package and the staging folder are
+  exempt now.
+- **Fixed** `smoke_test.py` removed every `--` from the tested command; only the leading separator
+  is removed now.
+- **Added** a start notice in the executable: a runtime hook prints "Starting ChemConverter - this
+  can take 7 to 20 seconds, please wait and do not close this window ..." on an interactive
+  console (stderr only, so script output stays clean). It is the earliest point Python code can
+  run; the first seconds, while the onefile executable unpacks itself, stay silent.
+- **Added** `test_static/test_standalone.py`: parallel installs, manifest rewrite, download
+  back-off, bundled-seeding warning, TIME_WAIT port, proxy-free probe, mode conflict and the
+  group-option pass-through.
+
+Decisions:
+
+| # | Question | Decision |
+|---|----------|----------|
+| 1 | How to limit automatic retries after a failed profile download? | 24-hour back-off recorded in the manifest; `update-profiles` always tries immediately. |
+| 2 | Full GUI requested while a profile-editor-only instance runs? | Without `--port`: start on a free port with a notice; with `--port`: stop with a message. |
+| 3 | GUI options given before a subcommand? | Pass them through as fallbacks to `edit-cli-profiles`. |
+| 4 | Start notice of the executable? | English message on start that it can take 7 to 20 seconds, so users do not close the window. |
+
 ### Not yet verified / open risks
 
 - Checked locally (WSL Ubuntu 22.04, Python 3.13 from uv):
@@ -281,6 +331,7 @@ Pull request ComPlat/chemotion-converter-profiles#14 (branch `standaloneAndMoreD
 - Template placeholders `STANDALONE_STATUS` / `STANDALONE_CARD` / `STANDALONE_DIALOG`, CSS in `docs/global.css`, `GITHUB_TOKEN` passed by the Pages workflow, and an updated `CLAUDE.md`.
 - Pages workflow: a daily scheduled rebuild picks up new app releases and dev builds (decision: daily schedule only, no cross-repo dispatch token), and the deployment is refused unless `profiles-public.zip` exists and matches its manifest.
 - Review decisions on that PR: the dev build is labelled "Development build (master)" because `dev-build.yml` publishes from `master`.
+- Follow-up PR ComPlat/chemotion-converter-profiles#15 (branch `standaloneLicenseLinks`): each panel links the release's `LICENSE.txt` / `THIRD_PARTY_NOTICES.txt` assets and the exact source. After its review the dev build's source link points to the moving `dev-build` tag (it stays in step with the replaced assets; a commit link could lag up to a day behind the daily site rebuild), and tags are URL-encoded in that link.
 
 Code signing (planning only; nothing implemented beyond the disabled placeholder step):
 

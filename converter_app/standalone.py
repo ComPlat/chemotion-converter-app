@@ -15,7 +15,7 @@ import shutil
 import socket
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -33,6 +33,10 @@ THIRD_PARTY_NOTICES_URL = f'{SOURCE_REPOSITORY_URL}/blob/master/licenses/THIRD_P
 BUILD_INFO_FILE = 'build_info.json'
 BUNDLED_PROFILES_DIR = 'bundled_profiles'
 MANIFEST_FILE = 'public_profiles_manifest.json'
+
+# After a failed automatic profile download (installations without bundled
+# profiles), the next automatic attempt waits this long; update-profiles always tries.
+DOWNLOAD_RETRY_INTERVAL = timedelta(hours=24)
 
 DEFAULT_PORT = 5000
 LOCAL_HOST = '127.0.0.1'
@@ -211,11 +215,27 @@ def _load_manifest() -> dict:
     return {}
 
 
-def _write_json_atomic(path: Path, data: dict):
+def _replace_atomic(path: Path, write: Callable[[Path], None]):
+    """
+    Writes ``path`` via a unique temporary file in the same directory, so that
+    concurrent processes (e.g. parallel ``convert`` runs) never share a temp file.
+
+    :param write: callback that writes the content to the given temporary path
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(path.name + '.tmp')
-    tmp_path.write_text(json.dumps(data, indent=2, sort_keys=True), encoding='utf-8')
-    os.replace(tmp_path, path)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f'.{path.name}.', suffix='.tmp')
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        write(tmp_path)
+        os.replace(tmp_path, path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def _write_json_atomic(path: Path, data: dict):
+    text = json.dumps(data, indent=2, sort_keys=True)
+    _replace_atomic(path, lambda tmp: tmp.write_text(text, encoding='utf-8'))
 
 
 def _now() -> str:
@@ -268,6 +288,7 @@ def install_profiles(source_dir: Path, target_dir: Path, source_label: str, over
     manifest = _load_manifest()
     known = manifest.setdefault('profiles', {})
     result = {'added': [], 'replaced': [], 'skipped': []}
+    changed = False
     target_dir.mkdir(parents=True, exist_ok=True)
 
     for src in sorted(source_dir.glob('*.json')):
@@ -281,16 +302,20 @@ def install_profiles(source_dir: Path, target_dir: Path, source_label: str, over
                 # profile already present (e.g. from an older installation): adopt, keep the local file
                 known[profile_id] = {'source': 'existing', 'installed': _now()}
                 result['skipped'].append(profile_id)
+                changed = True
                 continue
         result['replaced' if dst.exists() else 'added'].append(profile_id)
-        tmp_dst = dst.with_name(dst.name + '.tmp')
-        shutil.copyfile(src, tmp_dst)
-        os.replace(tmp_dst, dst)
+        _replace_atomic(dst, lambda tmp, src=src: shutil.copyfile(src, tmp))
         known[profile_id] = {'source': source_label, 'installed': _now()}
+        changed = True
 
-    manifest['last_source'] = source_label
-    manifest['updated'] = _now()
-    _write_json_atomic(manifest_path(), manifest)
+    # rewrite the manifest only if something changed (it is checked on every command)
+    if changed or 'updated' not in manifest or manifest.get('last_source') != source_label \
+            or 'download_failed' in manifest:
+        manifest['last_source'] = source_label
+        manifest['updated'] = _now()
+        manifest.pop('download_failed', None)
+        _write_json_atomic(manifest_path(), manifest)
     return result
 
 
@@ -309,23 +334,39 @@ def update_profiles(repo: str = DEFAULT_PROFILES_REPO, ref: str = DEFAULT_PROFIL
         return install_profiles(tmp_dir, cli_profile_dir(), profile_source_label(info), overwrite)
 
 
+def _download_recently_failed(manifest: dict) -> bool:
+    try:
+        failed = datetime.fromisoformat(manifest['download_failed'])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return datetime.now(timezone.utc) - failed < DOWNLOAD_RETRY_INTERVAL
+
+
 def ensure_cli_profiles(echo: Callable[[str], None] = print):
     """
     Makes sure the local CLI profile directory contains the public profiles.
 
     Standalone builds install new profiles from the bundled baseline (offline).
     Python installations without a bundle download the profiles once; a failed
-    download only prints a warning.
+    download only prints a warning and is retried automatically after
+    DOWNLOAD_RETRY_INTERVAL (``update-profiles`` always tries immediately).
+    Never raises: a problem with the profiles must not stop a command.
     """
     bundled = get_app_root() / BUNDLED_PROFILES_DIR
     target = cli_profile_dir()
     if bundled.is_dir():
         label = profile_source_label(load_build_info().get('profiles') or {'ref': 'bundled'})
-        result = install_profiles(bundled, target, label)
+        try:
+            result = install_profiles(bundled, target, label)
+        except OSError as e:
+            echo(f'Warning: the bundled public profiles could not be installed into {target} '
+                 f'({type(e).__name__}: {e}).')
+            return
         if result['added']:
             echo(f'Installed {len(result["added"])} public profiles into {target}')
         return
-    if manifest_path().exists():
+    manifest = _load_manifest()
+    if 'updated' in manifest or _download_recently_failed(manifest):
         target.mkdir(parents=True, exist_ok=True)
         return
     try:
@@ -333,8 +374,14 @@ def ensure_cli_profiles(echo: Callable[[str], None] = print):
         echo(f'Installed {len(result["added"])} public profiles into {target}')
     except Exception as e:  # pylint: disable=broad-exception-caught
         target.mkdir(parents=True, exist_ok=True)
+        hours = int(DOWNLOAD_RETRY_INTERVAL.total_seconds() // 3600)
         echo(f'Warning: public profiles could not be downloaded ({type(e).__name__}: {e}). '
-             f'Run "update-profiles" to try again.')
+             f'The next automatic attempt is in {hours} hours; run "update-profiles" to try now.')
+        try:
+            manifest['download_failed'] = _now()
+            _write_json_atomic(manifest_path(), manifest)
+        except OSError:
+            pass
 
 
 # ----------------------------
@@ -348,6 +395,9 @@ def is_port_free(port: int, host: str = LOCAL_HOST) -> bool:
         if sys.platform == 'win32':
             # without exclusive use Windows allows binding a port that is already in use
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)  # pylint: disable=no-member
+        else:
+            # like werkzeug's server: ignore TIME_WAIT sockets left by a just stopped instance
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, port))
         except OSError:
@@ -369,8 +419,11 @@ def probe_running_instance(port: int, host: str = LOCAL_HOST) -> Optional[dict]:
     :return: the /standalone-info response if a local ChemConverter runs on the port, else None
     """
     try:
-        response = requests.get(f'http://{host}:{port}/standalone-info', timeout=2)
-        data = response.json() if response.ok else None
+        with requests.Session() as session:
+            # never ask a proxy (HTTP_PROXY, Windows system proxy) for a local address
+            session.trust_env = False
+            response = session.get(f'http://{host}:{port}/standalone-info', timeout=2)
+            data = response.json() if response.ok else None
     except (requests.RequestException, ValueError):
         return None
     if isinstance(data, dict) and data.get('app') == DIST_NAME:

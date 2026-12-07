@@ -152,7 +152,7 @@ unknown or not allowed licenses (policy, overrides and non-pip components in
 ## Releasing the standalone executables
 
 1. Set the new version in `pyproject.toml` and merge it to `master`.
-2. Push the tag `v<version>` (e.g. `v1.9.4`; tags containing `-` become prereleases).
+2. Push the tag `v<version>` (e.g. `v1.9.4`; tags containing `-` or a PEP 440 pre/dev segment such as `v2.0.0rc1` become prereleases).
    `.github/workflows/release.yml` builds both executables, runs the smoke tests and
    publishes the GitHub Release with `ChemConverterApp-windows-x64.exe`,
    `ChemConverterApp-linux-x86_64`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.txt` and `SHA256SUMS`.
