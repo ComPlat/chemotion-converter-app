@@ -140,7 +140,30 @@ The guincorn server listens on the port given in the env file (default: 9000) on
 
 ## Licenses
 
-Please see [LICENSE](./LICENSE) and [THIRD PARTY LICENSES](licenses/THIRD_PARTY_NOTICES.md)
+Please see [LICENSE](./LICENSE) and [THIRD PARTY LICENSES](licenses/THIRD_PARTY_NOTICES.md).
+
+The standalone executables contain their own, complete notices: `ChemConverterApp licenses`
+prints the license, the source code location and all third-party license texts, and every
+GitHub Release has `LICENSE.txt` and `THIRD_PARTY_NOTICES.txt` attached. They are generated
+during the build by `build_utils/third_party_licenses.py`, which also fails the build on
+unknown or not allowed licenses (policy, overrides and non-pip components in
+`build_utils/licenses/`).
+
+## Releasing the standalone executables
+
+1. Set the new version in `pyproject.toml` and merge it to `master`.
+2. Push the tag `v<version>` (e.g. `v1.9.4`; tags containing `-` or a PEP 440 pre/dev segment such as `v2.0.0rc1` become prereleases).
+   `.github/workflows/release.yml` builds both executables, runs the smoke tests and
+   publishes the GitHub Release with `ChemConverterApp-windows-x64.exe`,
+   `ChemConverterApp-linux-x86_64`, `LICENSE.txt`, `THIRD_PARTY_NOTICES.txt` and `SHA256SUMS`.
+3. Update the repository copy of the third-party notices in a normal PR (CI never pushes it):
+
+   ```bash
+   python build_utils/third_party_licenses.py markdown --from-release v<version>
+   ```
+
+   This needs the [gh CLI](https://cli.github.com/) and downloads the merged Linux + Windows
+   reports of the release run (workflow artifact `third-party-licenses-release`, kept 90 days).
 
 ## Acknowledgments
 

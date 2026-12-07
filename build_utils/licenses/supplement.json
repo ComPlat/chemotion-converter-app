@@ -1,0 +1,82 @@
+{
+  "_comment": [
+    "Non-pip components of the standalone executables (maintained by hand, reviewed).",
+    "match: regular expressions on the file name of bundled binaries that do not belong to an",
+    "  installed Python distribution or to CPython (e.g. libraries PyInstaller collected from the",
+    "  build host). Every such binary must match exactly one entry, otherwise the build fails.",
+    "texts: license files; 'candidates' are tried first (license files of the build host's",
+    "  packages), 'file' (relative to build_utils/licenses/) is the maintained fallback copy.",
+    "CPython, the PyInstaller bootloader, the web client and the bundled profiles are added by",
+    "build_utils/third_party_licenses.py from the build environment itself."
+  ],
+  "components": [
+    {
+      "id": "gcc-runtime",
+      "name": "GCC runtime libraries (libstdc++, libgcc_s)",
+      "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "url": "https://gcc.gnu.org/",
+      "platforms": ["linux"],
+      "match": ["^libstdc\\+\\+\\.so", "^libgcc_s\\.so"],
+      "texts": [
+        {"candidates": ["/usr/share/licenses/libgcc/COPYING.RUNTIME", "/usr/share/doc/gcc-*-base/copyright"], "file": "texts/gcc-COPYING.RUNTIME.txt"},
+        {"candidates": ["/usr/share/licenses/libgcc/COPYING3"], "file": "texts/GPL-3.0.txt"}
+      ]
+    },
+    {
+      "id": "zlib",
+      "name": "zlib",
+      "license": "Zlib",
+      "url": "https://zlib.net/",
+      "platforms": ["linux"],
+      "match": ["^libz\\.so"],
+      "texts": [{"candidates": ["/usr/share/licenses/zlib/README", "/usr/share/doc/zlib1g/copyright"], "file": "texts/zlib-LICENSE.txt"}]
+    },
+    {
+      "id": "bzip2",
+      "name": "bzip2 / libbzip2",
+      "license": "bzip2-1.0.6",
+      "url": "https://sourceware.org/bzip2/",
+      "platforms": ["linux"],
+      "match": ["^libbz2\\.so"],
+      "texts": [{"candidates": ["/usr/share/licenses/bzip2-libs/LICENSE", "/usr/share/doc/libbz2-1.0/copyright"], "file": "texts/bzip2-LICENSE.txt"}]
+    },
+    {
+      "id": "xz",
+      "name": "XZ Utils / liblzma",
+      "license": "LicenseRef-Public-Domain",
+      "url": "https://tukaani.org/xz/",
+      "platforms": ["linux"],
+      "match": ["^liblzma\\.so"],
+      "texts": [{"candidates": ["/usr/share/licenses/xz-libs/COPYING", "/usr/share/doc/liblzma5/copyright"], "file": "texts/xz-5.2-COPYING.txt"}]
+    },
+    {
+      "id": "libmagic",
+      "name": "file / libmagic and magic.mgc",
+      "license": "BSD-2-Clause",
+      "url": "https://www.darwinsys.com/file/",
+      "platforms": ["linux"],
+      "match": ["^libmagic\\.so", "^magic\\.mgc$"],
+      "texts": [{"candidates": ["/usr/share/licenses/file-libs/COPYING", "/usr/share/doc/libmagic1/copyright"], "file": "texts/file-COPYING.txt"}]
+    },
+    {
+      "id": "msvc-runtime",
+      "name": "Microsoft Visual C++ runtime (vcruntime140*.dll, msvcp140*.dll)",
+      "license": "LicenseRef-MSVC-Redistributable",
+      "url": "https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files",
+      "platforms": ["win32"],
+      "match": ["^vcruntime\\d+(_\\d+)?(-[0-9a-f]+)?\\.dll$", "^msvcp\\d+(_\\d+)?(-[0-9a-f]+)?\\.dll$", "^concrt\\d+(-[0-9a-f]+)?\\.dll$"],
+      "note": "Microsoft Distributable Code redistributed as part of CPython for Windows; see the 'Additional Conditions for this Windows binary build' in the CPython license text.",
+      "texts": []
+    },
+    {
+      "id": "ucrt",
+      "name": "Microsoft Universal C Runtime (ucrtbase.dll, api-ms-win-*.dll)",
+      "license": "LicenseRef-MSVC-Redistributable",
+      "url": "https://learn.microsoft.com/cpp/windows/universal-crt-deployment",
+      "platforms": ["win32"],
+      "match": ["^ucrtbase\\.dll$", "^api-ms-win-[a-z0-9-]+\\.dll$"],
+      "note": "Windows operating system component (part of every Windows 10/11 installation) that PyInstaller always collects from the build machine's System32 for older Windows versions; Microsoft Distributable Code, see the 'Additional Conditions for this Windows binary build' in the CPython license text.",
+      "texts": []
+    }
+  ]
+}

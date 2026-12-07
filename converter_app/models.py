@@ -269,7 +269,7 @@ class Profile:
         :param file_path: $PROFILES_DIR/$client_id/$id.json
         :return: new Profile object
         """
-        profile_data = json.loads(file_path.read_text())
+        profile_data = json.loads(file_path.read_text(encoding='utf-8'))
 
         # ensure compatibility with older isRegex flag
         for identifier in profile_data.get('identifiers', []):

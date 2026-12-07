@@ -51,7 +51,10 @@ class ProfileMigrationScript(ProfileMigration):
             return
 
         url = f"https://www.ebi.ac.uk/ols4/api/ontologies/CHMO/terms?obo_id={profile['ols']}&lang=en"
-        res = requests.get(url)
+        try:
+            res = requests.get(url, timeout=10)
+        except requests.RequestException:
+            return
         if res.status_code != 200:
             return
 

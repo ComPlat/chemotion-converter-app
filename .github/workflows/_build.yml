@@ -1,0 +1,270 @@
+# Reusable workflow: builds the standalone executables (onefile) for Linux and
+# Windows, runs the smoke test and uploads them as workflow artifacts named
+# exactly like the release assets. Called by ci.yml, dev-build.yml and release.yml.
+name: Build standalone executables
+
+on:
+  workflow_call:
+    inputs:
+      build-kind:
+        description: "release | dev | ci (controls the version string, see converter_app/standalone.py)"
+        required: true
+        type: string
+      retention-days:
+        description: "Retention of the workflow artifacts"
+        required: false
+        type: number
+        default: 7
+    outputs:
+      version:
+        description: "Version string of the build (e.g. 1.9.3 or 1.9.3+dev.0123abc)"
+        value: ${{ jobs.resolve.outputs.version }}
+      profiles-repo:
+        description: "Repository of the bundled public profiles"
+        value: ${{ jobs.resolve.outputs.profiles-repo }}
+      profiles-ref:
+        description: "Configured ref of the bundled public profiles"
+        value: ${{ jobs.resolve.outputs.profiles-ref }}
+      profiles-sha:
+        description: "Commit of the bundled public profiles (empty if unknown)"
+        value: ${{ jobs.resolve.outputs.profiles-sha }}
+      profiles-source:
+        description: "pages (GitHub Pages ZIP) or codeload (repository archive fallback)"
+        value: ${{ jobs.resolve.outputs.profiles-source }}
+      profiles-built-at:
+        description: "Build time of the GitHub Pages profiles ZIP (empty for codeload)"
+        value: ${{ jobs.resolve.outputs.profiles-built-at }}
+      client-version:
+        description: "Version of the bundled client npm package"
+        value: ${{ jobs.resolve.outputs.client-version }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Download the public profiles once, so both platforms bundle the same state.
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.refs.outputs.version }}
+      profiles-repo: ${{ steps.refs.outputs.profiles-repo }}
+      profiles-ref: ${{ steps.refs.outputs.profiles-ref }}
+      profiles-sha: ${{ steps.refs.outputs.profiles-sha }}
+      profiles-source: ${{ steps.refs.outputs.profiles-source }}
+      profiles-built-at: ${{ steps.refs.outputs.profiles-built-at }}
+      client-version: ${{ steps.refs.outputs.client-version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download public profiles
+        # GitHub Pages ZIP of chemotion-converter-profiles (main), fallback: repository archive
+        run: >-
+          python3 -I converter_app/profile_download.py build/profiles-input/profiles
+          --info-file build/profiles-input/source.json
+          --repo "$(jq -r '.profiles.repo' build_utils/external_refs.json)"
+          --ref "$(jq -r '.profiles.ref' build_utils/external_refs.json)"
+          --pages-url "$(jq -r '.profiles.pages_zip_url // empty' build_utils/external_refs.json)"
+
+      - name: Upload public profiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-profiles
+          path: build/profiles-input
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Resolve external refs and version
+        id: refs
+        env:
+          BUILD_KIND: ${{ inputs.build-kind }}
+        run: |
+          set -euo pipefail
+          info=build/profiles-input/source.json
+          repo=$(jq -r '.repo' "$info")
+          ref=$(jq -r '.ref' "$info")
+          sha=$(jq -r '.sha // empty' "$info")
+          source=$(jq -r '.source' "$info")
+          built_at=$(jq -r '.built_at // empty' "$info")
+          client_version=$(jq -r '.client.version' build_utils/external_refs.json)
+          base_version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "$BUILD_KIND" = "release" ]; then
+            version="$base_version"
+          else
+            version="${base_version}+${BUILD_KIND}.${GITHUB_SHA:0:7}"
+          fi
+          {
+            echo "version=$version"
+            echo "profiles-repo=$repo"
+            echo "profiles-ref=$ref"
+            echo "profiles-sha=$sha"
+            echo "profiles-source=$source"
+            echo "profiles-built-at=$built_at"
+            echo "client-version=$client_version"
+          } >> "$GITHUB_OUTPUT"
+          echo "Version $version, profiles ${repo}@${sha:-unknown} (${ref}, ${source}), client ${client_version}"
+
+  build-linux:
+    needs: resolve
+    runs-on: ubuntu-latest
+    # glibc 2.28 baseline: runs on RHEL/Alma/Rocky 8+, Debian 10+, Ubuntu 20.04+
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    env:
+      CCA_BUILD_KIND: ${{ inputs.build-kind }}
+      CCA_COMMIT_SHA: ${{ github.sha }}
+      CCA_PROFILES_DIR: build/profiles-input/profiles
+      CCA_PROFILES_INFO: build/profiles-input/source.json
+      ASSET: ChemConverterApp-linux-x86_64
+      PYTHONUTF8: "1"
+      # never use the manylinux interpreters (no shared libpython, which PyInstaller needs)
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - name: Install system packages
+        # git: checkout and git dependencies; file-libs: libmagic + magic.mgc to bundle;
+        # zstd: unpack the CPython license files (build_utils/third_party_licenses.py)
+        run: dnf install -y git file file-libs zstd
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download public profiles
+        uses: actions/download-artifact@v4
+        with:
+          name: public-profiles
+          path: build/profiles-input
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Set up Python 3.13 (python-build-standalone)
+        run: |
+          uv venv --python 3.13 .build-venv
+          echo "$PWD/.build-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: uv pip install --python .build-venv/bin/python ".[dev]"
+
+      - name: Build executable
+        run: pyinstaller --noconfirm ChemConverterApp.spec
+
+      - name: Rename executable
+        run: |
+          mkdir -p release
+          cp dist/ChemConverterApp "release/${ASSET}"
+          chmod +x "release/${ASSET}"
+          ls -l release
+
+      - name: Smoke test
+        run: >-
+          python build_utils/smoke_test.py
+          --expect-version "${{ needs.resolve.outputs.version }}"
+          --expect-bundled-profiles
+          -- "release/${ASSET}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChemConverterApp-linux-x86_64
+          path: release/ChemConverterApp-linux-x86_64
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+
+      - name: Upload third-party license report
+        # merged into THIRD_PARTY_NOTICES.txt of the release by the publish jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-licenses-linux
+          path: |
+            build/standalone/third_party_licenses.json
+            build/standalone/THIRD_PARTY_NOTICES.txt
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+
+  build-windows:
+    needs: resolve
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      CCA_BUILD_KIND: ${{ inputs.build-kind }}
+      CCA_COMMIT_SHA: ${{ github.sha }}
+      CCA_PROFILES_DIR: build/profiles-input/profiles
+      CCA_PROFILES_INFO: build/profiles-input/source.json
+      ASSET: ChemConverterApp-windows-x64.exe
+      # read/write the profiles as UTF-8 while pre-migrating them during the build
+      PYTHONUTF8: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download public profiles
+        uses: actions/download-artifact@v4
+        with:
+          name: public-profiles
+          path: build/profiles-input
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[dev]"
+
+      # PyInstaller resolves DLL dependencies via PATH. The runner's PATH lists
+      # tool caches (e.g. the Temurin JDK) before System32, which made it bundle
+      # the JDK's private copies of MSVCP140.dll / ucrtbase.dll / api-ms-win-*.dll.
+      # Build with a minimal PATH (setup-python + Windows system directories) so
+      # the runtime comes from System32; the license gate rejects any binary
+      # taken from another directory.
+      - name: Build executable
+        run: |
+          python_dir="$(cygpath -u "${pythonLocation}")"
+          export PATH="${python_dir}:${python_dir}/Scripts:/c/Windows/System32:/c/Windows:/c/Windows/System32/Wbem"
+          echo "PATH=${PATH}"
+          pyinstaller --noconfirm ChemConverterApp.spec
+
+      - name: Rename executable
+        run: |
+          mkdir -p release
+          cp dist/ChemConverterApp.exe "release/${ASSET}"
+          ls -l release
+
+      # ------------------------------------------------------------------
+      # PLACEHOLDER: Windows code signing -- NOT ACTIVE.
+      # Signing is out of scope for now. When a certificate (or e.g. Azure
+      # Trusted Signing / SignPath) is available, sign release/${ASSET} here,
+      # BEFORE the smoke test and the upload, and remove "if: false".
+      # ------------------------------------------------------------------
+      - name: Sign executable (placeholder, disabled)
+        if: false
+        run: echo "TODO - sign release/${ASSET}"
+
+      - name: Smoke test
+        run: >-
+          python build_utils/smoke_test.py
+          --expect-version "${{ needs.resolve.outputs.version }}"
+          --expect-bundled-profiles
+          -- "release/${ASSET}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChemConverterApp-windows-x64.exe
+          path: release/ChemConverterApp-windows-x64.exe
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}
+
+      - name: Upload third-party license report
+        # merged into THIRD_PARTY_NOTICES.txt of the release by the publish jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-licenses-windows
+          path: |
+            build/standalone/third_party_licenses.json
+            build/standalone/THIRD_PARTY_NOTICES.txt
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}

@@ -1,125 +1,106 @@
-| Name                      | Version             | License                                                          | URL                                                                  |
-|---------------------------|---------------------|------------------------------------------------------------------|----------------------------------------------------------------------|
-| BinaryParser              | 0.1.1               | AGPL-3.0-or-later                                                | https://github.com/ComPlat/BinaryParser                              |
-| DateTime                  | 5.5                 | Zope Public License                                              | https://github.com/zopefoundation/DateTime                           |
-| Flask                     | 2.3.3               | BSD License                                                      | UNKNOWN                                                              |
-| Flask-HTTPAuth            | 4.5.0               | MIT License                                                      | https://github.com/miguelgrinberg/flask-httpauth                     |
-| GitPython                 | 3.1.44              | BSD License                                                      | https://github.com/gitpython-developers/GitPython                    |
-| Jinja2                    | 3.1.6               | BSD License                                                      | https://github.com/pallets/jinja/                                    |
-| MarkupSafe                | 3.0.2               | BSD License                                                      | https://github.com/pallets/markupsafe/                               |
-| Pint                      | 0.24.4              | BSD License                                                      | https://github.com/hgrecco/pint                                      |
-| PyAstronomy               | 0.24.0              | MIT License                                                      | https://github.com/sczesla/PyAstronomy                               |
-| PyMuPDF                   | 1.26.7              | Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License | https://github.com/pymupdf/pymupdf                                   |
-| PyMuPDFb                  | 1.23.7              | GNU AFFERO GPL 3.0                                               | https://github.com/pymupdf/pymupdf                                   |
-| PySocks                   | 1.7.1               | BSD                                                              | https://github.com/Anorov/PySocks                                    |
-| PyYAML                    | 6.0.2               | MIT License                                                      | https://pyyaml.org/                                                  |
-| Werkzeug                  | 3.1.6               | BSD-3-Clause                                                     | https://github.com/pallets/werkzeug/                                 |
-| altgraph                  | 0.17.5              | MIT License                                                      | https://altgraph.readthedocs.io                                      |
-| annotated-types           | 0.7.0               | MIT License                                                      | https://github.com/annotated-types/annotated-types                   |
-| astroid                   | 3.0.3               | GNU Lesser General Public License v2 (LGPLv2)                    | https://github.com/pylint-dev/astroid/issues                         |
-| astropy                   | 7.2.0               | BSD-3-Clause                                                     | https://www.astropy.org/                                             |
-| astropy-iers-data         | 0.2026.3.16.0.53.33 | BSD-3-Clause                                                     | https://github.com/astropy/astropy-iers-data                         |
-| attrs                     | 25.3.0              | MIT                                                              | https://www.attrs.org/en/stable/changelog.html                       |
-| babel                     | 2.17.0              | BSD License                                                      | https://babel.pocoo.org/                                             |
-| beautifulsoup4            | 4.13.3              | MIT License                                                      | https://www.crummy.com/software/BeautifulSoup/bs4/                   |
-| bidict                    | 0.23.1              | Mozilla Public License 2.0 (MPL 2.0)                             | https://github.com/jab/bidict                                        |
-| blinker                   | 1.9.0               | MIT License                                                      | https://github.com/pallets-eco/blinker/                              |
-| bs4                       | 0.0.2               | MIT License                                                      | UNKNOWN                                                              |
-| certifi                   | 2025.1.31           | Mozilla Public License 2.0 (MPL 2.0)                             | https://github.com/certifi/python-certifi                            |
-| cftime                    | 1.6.4.post1         | MIT License                                                      | UNKNOWN                                                              |
-| charset-normalizer        | 3.4.4               | MIT                                                              | https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md |
-| chemotion-converter-app   | 1.8.0               | AGPL-3.0-or-later                                                | https://chemotion.net/docs/services/chemconverter                    |
-| click                     | 8.3.1               | BSD-3-Clause                                                     | https://github.com/pallets/click/                                    |
-| contourpy                 | 1.3.1               | BSD License                                                      | https://github.com/contourpy/contourpy                               |
-| coverage                  | 7.7.0               | Apache Software License                                          | https://github.com/nedbat/coveragepy                                 |
-| cycler                    | 0.12.1              | BSD License                                                      | https://matplotlib.org/cycler/                                       |
-| defusedxml                | 0.7.1               | Python Software Foundation License                               | https://github.com/tiran/defusedxml                                  |
-| dgbowl-schemas            | 123                 | GNU General Public License v3 or later (GPLv3+)                  | https://github.com/dgbowl/dgbowl_schemas/                            |
-| dill                      | 0.3.9               | BSD License                                                      | https://github.com/uqfoundation/dill                                 |
-| dm3_lib                   | 1.5                 | English                                                          | https://microscopies.med.univ-tours.fr/pydm3reader/                  |
-| dotenv                    | 0.9.9               | UNKNOWN                                                          | https://github.com/pedroburon/dotenv                                 |
-| et_xmlfile                | 2.0.0               | MIT License                                                      | https://foss.heptapod.net/openpyxl/et_xmlfile                        |
-| flask-cors                | 6.0.2               | MIT                                                              | https://corydolphin.github.io/flask-cors/                            |
-| flexcache                 | 0.3                 | BSD License                                                      | https://github.com/hgrecco/flexcache                                 |
-| flexparser                | 0.4                 | BSD License                                                      | https://github.com/hgrecco/flexparser                                |
-| fonttools                 | 4.56.0              | MIT License                                                      | http://github.com/fonttools/fonttools                                |
-| gemmi                     | 0.6.7               | Mozilla Public License 2.0 (MPL 2.0)                             | https://github.com/project-gemmi/gemmi                               |
-| gitdb                     | 4.0.12              | BSD License                                                      | https://github.com/gitpython-developers/gitdb                        |
-| gunicorn                  | 22.0.0              | MIT License                                                      | https://gunicorn.org                                                 |
-| h11                       | 0.14.0              | MIT License                                                      | https://github.com/python-hyper/h11                                  |
-| h5netcdf                  | 1.6.1               | BSD License                                                      | https://h5netcdf.org                                                 |
-| h5py                      | 3.13.0              | BSD License                                                      | https://www.h5py.org/                                                |
-| idna                      | 3.10                | BSD License                                                      | https://github.com/kjd/idna                                          |
-| iniconfig                 | 2.0.0               | MIT                                                              | https://github.com/pytest-dev/iniconfig                              |
-| isort                     | 5.13.2              | MIT License                                                      | https://pycqa.github.io/isort/                                       |
-| itsdangerous              | 2.2.0               | BSD License                                                      | https://github.com/pallets/itsdangerous/                             |
-| jcamp                     | 1.2.2               | MIT License                                                      | https://github.com/nzhagen/jcamp                                     |
-| jsonschema                | 4.25.0              | MIT                                                              | https://github.com/python-jsonschema/jsonschema                      |
-| jsonschema-specifications | 2025.4.1            | MIT                                                              | https://github.com/python-jsonschema/jsonschema-specifications       |
-| kiwisolver                | 1.4.8               | BSD License                                                      | https://github.com/nucleic/kiwi                                      |
-| matplotlib                | 3.10.8              | Python Software Foundation License                               | https://matplotlib.org                                               |
-| mccabe                    | 0.7.0               | MIT License                                                      | https://github.com/pycqa/mccabe                                      |
-| narwhals                  | 1.30.0              | MIT License                                                      | https://github.com/narwhals-dev/narwhals                             |
-| netCDF4                   | 1.7.4               | MIT                                                              | https://github.com/Unidata/netcdf4-python                            |
-| numpy                     | 2.4.1               | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0               | https://numpy.org                                                    |
-| olefile                   | 0.47                | BSD License                                                      | https://www.decalage.info/python/olefileio                           |
-| openpyxl                  | 3.0.10              | MIT License                                                      | https://openpyxl.readthedocs.io                                      |
-| opusFC                    | 1.5.0               | MIT                                                              | UNKNOWN                                                              |
-| outcome                   | 1.3.0.post0         | Apache Software License; MIT License                             | https://github.com/python-trio/outcome                               |
-| packaging                 | 24.2                | Apache Software License; BSD License                             | https://github.com/pypa/packaging                                    |
-| pandas                    | 2.3.3               | BSD License                                                      | https://pandas.pydata.org                                            |
-| pillow                    | 11.1.0              | CMU License (MIT-CMU)                                            | https://python-pillow.github.io                                      |
-| platformdirs              | 4.3.6               | MIT                                                              | https://github.com/tox-dev/platformdirs                              |
-| plotly                    | 6.5.2               | MIT License                                                      | https://plotly.com/python/                                           |
-| pluggy                    | 1.5.0               | MIT License                                                      | https://github.com/pytest-dev/pluggy                                 |
-| pybind11                  | 3.0.2               | BSD-3-Clause                                                     | https://github.com/pybind/pybind11                                   |
-| pydantic                  | 2.11.4              | MIT                                                              | https://github.com/pydantic/pydantic                                 |
-| pydantic_core             | 2.33.2              | MIT License                                                      | https://github.com/pydantic/pydantic-core                            |
-| pyerfa                    | 2.0.1.5             | BSD License                                                      | https://github.com/liberfa/pyerfa                                    |
-| pyinstaller               | 6.19.0              | GNU General Public License v2 (GPLv2)                            | https://pyinstaller.org                                              |
-| pyinstaller-hooks-contrib | 2026.2              | Apache Software License; GNU General Public License v2 (GPLv2)   | https://github.com/pyinstaller/pyinstaller-hooks-contrib             |
-| pylint                    | 3.0.3               | GNU General Public License v2 (GPLv2)                            | https://github.com/pylint-dev/pylint                                 |
-| pymzml                    | 2.6.0               | MIT License                                                      | https://pymzml.github.com                                            |
-| pyparsing                 | 3.2.1               | MIT License                                                      | https://github.com/pyparsing/pyparsing/                              |
-| pytest                    | 8.3.5               | MIT License                                                      | https://docs.pytest.org/en/latest/                                   |
-| pytest-cov                | 6.0.0               | MIT License                                                      | https://github.com/pytest-dev/pytest-cov                             |
-| pytest-dotenv             | 0.5.2               | MIT License                                                      | https://github.com/quiqua/pytest-dotenv                              |
-| pytest-flask              | 1.3.0               | MIT License                                                      | https://github.com/pytest-dev/pytest-flask                           |
-| pytest-timeout            | 2.4.0               | DFSG approved; MIT License                                       | https://github.com/pytest-dev/pytest-timeout                         |
-| python-dateutil           | 2.9.0.post0         | Apache Software License; BSD License                             | https://github.com/dateutil/dateutil                                 |
-| python-dotenv             | 0.19.2              | BSD License                                                      | https://github.com/theskumar/python-dotenv                           |
-| python-magic              | 0.4.27              | MIT License                                                      | http://github.com/ahupp/python-magic                                 |
-| pytz                      | 2025.1              | MIT License                                                      | http://pythonhosted.org/pytz                                         |
-| quantities                | 0.16.4              | UNKNOWN                                                          | https://github.com/python-quantities/python-quantities               |
-| rdflib                    | 7.5.0               | BSD License                                                      | https://github.com/RDFLib/rdflib                                     |
-| referencing               | 0.36.2              | MIT                                                              | https://github.com/python-jsonschema/referencing                     |
-| regex                     | 2026.2.28           | Apache-2.0 AND CNRI-Python                                       | https://github.com/mrabarnett/mrab-regex                             |
-| requests                  | 2.32.5              | Apache Software License                                          | https://requests.readthedocs.io                                      |
-| rpds-py                   | 0.26.0              | MIT                                                              | https://github.com/crate-py/rpds                                     |
-| scipy                     | 1.17.1              | BSD License                                                      | https://scipy.org/                                                   |
-| seaborn                   | 0.13.2              | BSD License                                                      | https://github.com/mwaskom/seaborn                                   |
-| selenium                  | 4.31.0              | Apache Software License                                          | https://www.selenium.dev                                             |
-| six                       | 1.17.0              | MIT License                                                      | https://github.com/benjaminp/six                                     |
-| smmap                     | 5.0.2               | BSD License                                                      | https://github.com/gitpython-developers/smmap                        |
-| sniffio                   | 1.3.1               | Apache Software License; MIT License                             | https://github.com/python-trio/sniffio                               |
-| sortedcontainers          | 2.4.0               | Apache Software License                                          | http://www.grantjenks.com/docs/sortedcontainers/                     |
-| soupsieve                 | 2.6                 | MIT                                                              | https://github.com/facelessuser/soupsieve                            |
-| str2bool                  | 1.1                 | BSD License                                                      | https://github.com/symonsoft/str2bool                                |
-| striprtf                  | 0.0.29              | BSD-3-Clause                                                     | https://github.com/joshy/striprtf                                    |
-| tomlkit                   | 0.13.2              | MIT License                                                      | https://github.com/sdispater/tomlkit                                 |
-| trio                      | 0.29.0              | Apache Software License; MIT License                             | https://github.com/python-trio/trio                                  |
-| trio-websocket            | 0.12.2              | MIT License                                                      | https://github.com/python-trio/trio-websocket                        |
-| typeguard                 | 4.4.2               | MIT License                                                      | UNKNOWN                                                              |
-| typing-inspection         | 0.4.0               | MIT License                                                      | https://github.com/pydantic/typing-inspection                        |
-| typing_extensions         | 4.12.2              | Python Software Foundation License                               | https://github.com/python/typing_extensions                          |
-| tzdata                    | 2025.1              | Apache Software License                                          | https://github.com/python/tzdata                                     |
-| tzlocal                   | 5.3.1               | MIT License                                                      | https://github.com/regebro/tzlocal/blob/master/CHANGES.txt           |
-| uncertainties             | 3.2.3               | BSD License                                                      | https://github.com/lmfit/uncertainties                               |
-| urllib3                   | 2.3.0               | MIT License                                                      | https://github.com/urllib3/urllib3/blob/main/CHANGES.rst             |
-| websocket-client          | 1.8.0               | Apache Software License                                          | https://github.com/websocket-client/websocket-client.git             |
-| wsproto                   | 1.2.0               | MIT License                                                      | https://github.com/python-hyper/wsproto/                             |
-| xarray                    | 2025.4.0            | Apache Software License                                          | https://xarray.dev/                                                  |
-| xlrd                      | 2.0.1               | BSD License                                                      | http://www.python-excel.org/                                         |
-| xmltodict                 | 0.14.2              | MIT License                                                      | https://github.com/martinblech/xmltodict                             |
-| yadg                      | 6.2.2               | GNU General Public License v3 or later (GPLv3+)                  | https://github.com/dgbowl/yadg/                                      |
-| zope.interface            | 7.2                 | Zope Public License                                              | https://github.com/zopefoundation/zope.interface                     |
+# Third-party notices
+
+Generated by `build_utils/third_party_licenses.py` from the build environments of the standalone executables. Do not edit by hand; regenerate after a release with `python build_utils/third_party_licenses.py markdown --from-release vX.Y.Z`.
+
+Generated from:
+
+- Linux x86_64: version 1.9.3+local.952d2d2, commit 952d2d2, built 2026-12-04T15:21:55+00:00 -- Ubuntu 22.04.5 LTS (glibc 2.35, x86_64), Python 3.13.13 (python-build-standalone), local build
+
+The full license texts are bundled in the executables (`ChemConverterApp licenses`) and attached to every GitHub Release as `THIRD_PARTY_NOTICES.txt`. The application itself is licensed under the [GNU AGPL v3](../LICENSE).
+
+| Component | Version | License | Used under | Kind | URL |
+|-----------|---------|---------|------------|------|-----|
+| CPython (python-build-standalone) | 3.13.13 (python-build-standalone 20260510) | `Python-2.0 AND CNRI-Python AND bzip2-1.0.6 AND MIT AND X11 AND Sleepycat AND BSD-2-Clause AND Apache-2.0 AND 0BSD AND LicenseRef-Public-Domain AND TCL AND BSD-3-Clause AND Zlib` |  | runtime | https://github.com/astral-sh/python-build-standalone |
+| PyInstaller bootloader and run-time modules | 6.22.3 | `GPL-2.0-or-later WITH Bootloader-exception AND Apache-2.0` |  | runtime | https://pyinstaller.org/ |
+| annotated-types | 0.8.0 | `MIT` |  | python-package | https://github.com/annotated-types/annotated-types |
+| astropy | 8.0.3 | `BSD-3-Clause` |  | python-package | https://github.com/astropy/astropy |
+| astropy-iers-data | 0.2026.11.30.0.36.9 | `BSD-3-Clause` |  | python-package | https://github.com/astropy/astropy-iers-data |
+| attrs | 26.1.0 | `MIT` |  | python-package | https://github.com/python-attrs/attrs |
+| babel | 2.19.0 | `BSD-3-Clause` |  | python-package | https://github.com/python-babel/babel |
+| BinaryParser | 0.1.4 | `AGPL-3.0-or-later` |  | python-package | https://github.com/ComPlat/BinaryParser |
+| blinker | 1.9.0 | `MIT` |  | python-package | https://github.com/pallets-eco/blinker/ |
+| certifi | 2026.11.20 | `MPL-2.0` |  | python-package | https://github.com/certifi/python-certifi |
+| cftime | 1.6.6.1 | `MIT` |  | python-package |  |
+| charset-normalizer | 3.5.3 | `MIT` |  | python-package | https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md |
+| click | 8.3.3 | `BSD-3-Clause` |  | python-package | https://github.com/pallets/click/ |
+| contourpy | 1.4.0 | `BSD-3-Clause` |  | python-package | https://github.com/contourpy/contourpy |
+| cycler | 0.12.1 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/matplotlib/cycler |
+| defusedxml | 0.7.1 | `PSF-2.0` |  | python-package | https://github.com/tiran/defusedxml |
+| dgbowl-schemas | 127 | `GPL-3.0-or-later` |  | python-package | https://github.com/dgbowl/dgbowl_schemas/ |
+| et_xmlfile | 2.0.0 | `MIT` |  | python-package | https://foss.heptapod.net/openpyxl/et_xmlfile |
+| Flask | 3.1.3 | `BSD-3-Clause` |  | python-package | https://github.com/pallets/flask/ |
+| flask-cors | 6.0.5 | `MIT` |  | python-package | https://github.com/corydolphin/flask-cors |
+| Flask-HTTPAuth | 4.8.1 | `MIT` |  | python-package | https://github.com/miguelgrinberg/flask-httpauth |
+| flexcache | 0.3 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/hgrecco/flexcache |
+| flexparser | 0.4 | `BSD-3-Clause` |  | python-package | https://github.com/hgrecco/flexparser |
+| fonttools | 4.69.1 | `MIT` |  | python-package | http://github.com/fonttools/fonttools |
+| gcode-translator | 1.2.0 | `MIT` |  | python-package |  |
+| gemmi | 0.7.5 | `MPL-2.0` |  | python-package | https://github.com/project-gemmi/gemmi |
+| gitdb | 4.0.12 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/gitpython-developers/gitdb |
+| GitPython | 3.1.62 | `BSD-3-Clause` |  | python-package | https://github.com/gitpython-developers/GitPython |
+| h5netcdf | 1.8.3 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/h5netcdf/h5netcdf |
+| h5py | 3.16.0 | `BSD-3-Clause` |  | python-package | https://github.com/h5py/h5py |
+| idna | 3.21 | `BSD-3-Clause` |  | python-package | https://github.com/kjd/idna |
+| iniconfig | 2.3.1 | `MIT` |  | python-package | https://github.com/pytest-dev/iniconfig |
+| itsdangerous | 2.2.0 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/pallets/itsdangerous/ |
+| jcamp | 1.2.2 | `MIT` |  | python-package | https://github.com/nzhagen/jcamp |
+| Jinja2 | 3.1.6 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/pallets/jinja/ |
+| jsonpatch | 1.33 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/stefankoegl/python-json-patch.git |
+| jsonpointer | 3.12 | `BSD-3-Clause` |  | python-package | https://github.com/stefankoegl/python-json-pointer |
+| jsonschema | 4.26.0 | `MIT` |  | python-package | https://github.com/python-jsonschema/jsonschema |
+| jsonschema-specifications | 2025.9.1 | `MIT` |  | python-package | https://github.com/python-jsonschema/jsonschema-specifications |
+| kiwisolver | 1.5.1 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/nucleic/kiwi |
+| MarkupSafe | 3.0.4 | `BSD-3-Clause` |  | python-package | https://github.com/pallets/markupsafe/ |
+| matplotlib | 3.10.8 | `PSF-2.0` |  | python-package | https://github.com/matplotlib/matplotlib |
+| narwhals | 2.30.0 | `MIT` |  | python-package | https://github.com/narwhals-dev/narwhals |
+| netCDF4 | 1.7.4 | `MIT` |  | python-package | https://github.com/Unidata/netcdf4-python |
+| numpy | 2.4.1 | `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0` |  | python-package | https://github.com/numpy/numpy |
+| olefile | 0.47 | `LicenseRef-BSD-unspecified` |  | python-package | https://www.decalage.info/python/olefileio |
+| openpyxl | 3.1.5 | `MIT` |  | python-package | https://foss.heptapod.net/openpyxl/openpyxl |
+| opusFC | 1.5.0.post2 | `MIT` |  | python-package |  |
+| packaging | 26.4 | `Apache-2.0 OR BSD-2-Clause` | `Apache-2.0` | python-package | https://github.com/pypa/packaging |
+| pandas | 2.3.3 | `BSD-3-Clause` |  | python-package | https://github.com/pandas-dev/pandas |
+| pillow | 11.3.0 | `MIT-CMU` |  | python-package | https://github.com/python-pillow/Pillow |
+| Pint | 0.26.2 | `BSD-3-Clause` |  | python-package | https://github.com/hgrecco/pint |
+| platformdirs | 4.14.9 | `MIT` |  | python-package | https://github.com/tox-dev/platformdirs |
+| plotly | 6.5.2 | `MIT` |  | python-package | https://plotly.com/python/ |
+| pluggy | 1.7.0 | `MIT` |  | python-package | https://github.com/pytest-dev/pluggy |
+| pydantic | 2.14.4 | `MIT` |  | python-package | https://github.com/pydantic/pydantic |
+| pydantic_core | 2.50.5 | `MIT` |  | python-package | https://github.com/pydantic/pydantic/tree/main/pydantic-core |
+| pyerfa | 2.0.1.5 | `BSD-3-Clause` |  | python-package | https://github.com/liberfa/pyerfa |
+| Pygments | 2.21.0 | `BSD-2-Clause` |  | python-package | https://github.com/pygments/pygments |
+| PyMuPDF | 1.26.7 | `AGPL-3.0-only OR LicenseRef-Artifex-Commercial` | `AGPL-3.0-only` | python-package | https://github.com/pymupdf/pymupdf |
+| pyparsing | 3.3.3 | `MIT` |  | python-package | https://github.com/pyparsing/pyparsing.git |
+| pytest | 9.2.0 | `MIT` |  | python-package | https://github.com/pytest-dev/pytest |
+| python-dateutil | 4.0.0 | `BSD-3-Clause` |  | python-package | https://github.com/dateutil/dateutil |
+| python-dotenv | 1.2.4 | `BSD-3-Clause` |  | python-package | https://github.com/theskumar/python-dotenv |
+| python-magic | 0.4.27 | `MIT` |  | python-package | http://github.com/ahupp/python-magic |
+| pytz | 2026.6 | `MIT` |  | python-package | https://github.com/stub42/pytz.git |
+| PyYAML | 6.0.4 | `MIT` |  | python-package | https://github.com/yaml/pyyaml |
+| rdflib | 7.6.0 | `BSD-3-Clause` |  | python-package | https://github.com/RDFLib/rdflib |
+| referencing | 0.37.0 | `MIT` |  | python-package | https://github.com/python-jsonschema/referencing |
+| requests | 2.32.5 | `Apache-2.0` |  | python-package | https://github.com/psf/requests |
+| rpds-py | 2026.9.1 | `MIT` |  | python-package | https://github.com/crate-py/rpds |
+| seaborn | 0.13.2 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/mwaskom/seaborn |
+| setuptools | 84.2.1 | `MIT` |  | python-package | https://github.com/pypa/setuptools |
+| smmap | 5.0.3 | `BSD-3-Clause` |  | python-package | https://github.com/gitpython-developers/smmap |
+| str2bool | 1.1 | `BSD-3-Clause` |  | python-package | https://github.com/symonsoft/str2bool |
+| typing-inspection | 0.4.5 | `MIT` |  | python-package | https://github.com/pydantic/typing-inspection |
+| typing_extensions | 4.16.0 | `PSF-2.0` |  | python-package | https://github.com/python/typing_extensions |
+| tzlocal | 5.4.5 | `MIT` |  | python-package | https://github.com/regebro/tzlocal |
+| uncertainties | 3.2.3 | `LicenseRef-BSD-unspecified` |  | python-package | https://github.com/lmfit/uncertainties |
+| urllib3 | 2.8.0 | `MIT` |  | python-package | https://github.com/urllib3/urllib3/blob/main/CHANGES.rst |
+| Werkzeug | 3.1.9 | `BSD-3-Clause` |  | python-package | https://github.com/pallets/werkzeug/ |
+| wheel | 0.48.0 | `MIT` |  | python-package | https://github.com/pypa/wheel |
+| xarray | 2026.12.0 | `Apache-2.0` |  | python-package | https://xarray.dev/ |
+| xlrd | 2.0.2 | `LicenseRef-BSD-unspecified` |  | python-package | http://www.python-excel.org/ |
+| xmltodict | 1.0.5 | `MIT` |  | python-package | https://github.com/martinblech/xmltodict |
+| yadg | 6.2.3 | `GPL-3.0-or-later` |  | python-package | https://github.com/dgbowl/yadg/ |
+| zope.interface | 8.7 | `ZPL-2.1` |  | python-package | https://github.com/zopefoundation/zope.interface |
+| bzip2 / libbzip2 |  | `bzip2-1.0.6` |  | native-library | https://sourceware.org/bzip2/ |
+| file / libmagic and magic.mgc |  | `BSD-2-Clause` |  | native-library | https://www.darwinsys.com/file/ |
+| GCC runtime libraries (libstdc++, libgcc_s) |  | `GPL-3.0-or-later WITH GCC-exception-3.1` |  | native-library | https://gcc.gnu.org/ |
+| XZ Utils / liblzma |  | `LicenseRef-Public-Domain` |  | native-library | https://tukaani.org/xz/ |
+| zlib |  | `Zlib` |  | native-library | https://zlib.net/ |
+| @complat/chemotion-converter-client | 0.16.2 | `AGPL-3.0-or-later` |  | javascript | https://github.com/ComPlat/chemotion-converter-client |
+| Public profiles (ComPlat/chemotion-converter-profiles) | e2d8c6b2bb8995dfaf52eb0fe290b30f5437b4aa | `AGPL-3.0-only` |  | data | https://github.com/ComPlat/chemotion-converter-profiles |

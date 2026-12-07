@@ -1,0 +1,80 @@
+{
+  "_comment": [
+    "License gate of the standalone build (build_utils/third_party_licenses.py).",
+    "allowed: licenses compatible with distributing the combined work under AGPL-3.0 (user decisions).",
+    "allowed_patterns: regular expressions for license families of the allowed list (BSD-*, HPND variants);",
+    "  'rejected' takes precedence over the patterns (e.g. BSD-4-Clause).",
+    "system_libraries: licenses of system libraries in the sense of the GPL/AGPL system-library exception;",
+    "  accepted by the gate and listed in the notices.",
+    "pending_review: licenses that are accepted with a warning until they are moved to 'allowed' or 'rejected'.",
+    "rejected: licenses that always fail the build.",
+    "deprecated_ids: old SPDX ids mapped to their current form before the check."
+  ],
+  "allowed": [
+    "MIT",
+    "0BSD",
+    "ISC",
+    "Apache-2.0",
+    "PSF-2.0",
+    "ZPL-2.1",
+    "HPND",
+    "MIT-CMU",
+    "Unlicense",
+    "CC0-1.0",
+    "Zlib",
+    "MPL-2.0",
+    "LGPL-2.1-or-later",
+    "LGPL-3.0-only",
+    "LGPL-3.0-or-later",
+    "GPL-2.0-or-later",
+    "GPL-3.0-only",
+    "GPL-3.0-or-later",
+    "AGPL-3.0-only",
+    "AGPL-3.0-or-later",
+    "Python-2.0",
+    "CNRI-Python",
+    "bzip2-1.0.6",
+    "X11",
+    "TCL",
+    "Sleepycat",
+    "LicenseRef-Public-Domain"
+  ],
+  "allowed_patterns": [
+    "^BSD-",
+    "^LicenseRef-BSD-unspecified$",
+    "^HPND-"
+  ],
+  "system_libraries": {
+    "LicenseRef-MSVC-Redistributable": "Microsoft Visual C++ runtime DLLs shipped with python.org CPython for Windows (system-library exception of the GPL/AGPL)"
+  },
+  "pending_review": {},
+  "rejected": [
+    "BSD-4-Clause",
+    "BSD-4-Clause-UC",
+    "BSD-4-Clause-Shortened",
+    "GPL-2.0-only",
+    "LGPL-2.0-only",
+    "LicenseRef-Proprietary",
+    "LicenseRef-Commercial",
+    "LicenseRef-Artifex-Commercial",
+    "CC-BY-NC-4.0",
+    "CC-BY-NC-SA-4.0",
+    "CC-BY-NC-ND-4.0",
+    "LicenseRef-Non-Commercial",
+    "UNKNOWN"
+  ],
+  "deprecated_ids": {
+    "GPL-2.0": "GPL-2.0-only",
+    "GPL-2.0+": "GPL-2.0-or-later",
+    "GPL-3.0": "GPL-3.0-only",
+    "GPL-3.0+": "GPL-3.0-or-later",
+    "LGPL-2.0": "LGPL-2.0-only",
+    "LGPL-2.0+": "LGPL-2.0-or-later",
+    "LGPL-2.1": "LGPL-2.1-only",
+    "LGPL-2.1+": "LGPL-2.1-or-later",
+    "LGPL-3.0": "LGPL-3.0-only",
+    "LGPL-3.0+": "LGPL-3.0-or-later",
+    "AGPL-3.0": "AGPL-3.0-only",
+    "AGPL-3.0+": "AGPL-3.0-or-later"
+  }
+}

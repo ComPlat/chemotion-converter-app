@@ -1,0 +1,20 @@
+# CI build of the standalone executables (artifacts only, nothing is published).
+name: CI build executables
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/_build.yml
+    with:
+      build-kind: ci
+      retention-days: 7

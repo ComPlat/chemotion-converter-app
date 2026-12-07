@@ -1,0 +1,163 @@
+# Release: pushing a tag v<version> (must equal the version in pyproject.toml)
+# builds both executables and publishes them as a GitHub Release with fixed
+# asset names, so that
+#   https://github.com/ComPlat/chemotion-converter-app/releases/latest/download/<asset>
+# always points to the newest stable release. Prerelease tags -- containing "-"
+# (v2.0.0-rc1) or a PEP 440 pre/dev segment (v2.0.0rc1, v2.0.0a1, v2.0.0b1,
+# v2.0.0.dev1) -- are published as prereleases and never become "latest".
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check tag against pyproject.toml version
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match pyproject.toml version ${version} (expected v${version})"
+            exit 1
+          fi
+          echo "Tag ${GITHUB_REF_NAME} matches version ${version}"
+
+  build:
+    needs: verify
+    uses: ./.github/workflows/_build.yml
+    with:
+      build-kind: release
+      retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the release and upload assets
+      id-token: write      # build provenance attestation
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download executables
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ChemConverterApp-*
+          path: release
+          merge-multiple: true
+
+      - name: Download third-party license reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: third-party-licenses-*
+          path: licenses-input
+
+      - name: License files
+        # LICENSE.txt: license of the application; THIRD_PARTY_NOTICES.txt: merged notices of both platforms
+        run: |
+          cp LICENSE release/LICENSE.txt
+          python3 -I build_utils/third_party_licenses.py render \
+            licenses-input/third-party-licenses-linux/third_party_licenses.json \
+            licenses-input/third-party-licenses-windows/third_party_licenses.json \
+            -o release/THIRD_PARTY_NOTICES.txt
+
+      - name: Repository copy of the third-party notices
+        # licenses/THIRD_PARTY_NOTICES.{md,json} are updated by a normal PR after the release
+        # (python build_utils/third_party_licenses.py markdown --from-release <tag>); CI never pushes them.
+        run: |
+          mkdir -p licenses-release
+          cp licenses-input/third-party-licenses-linux/third_party_licenses.json licenses-release/third_party_licenses-linux.json
+          cp licenses-input/third-party-licenses-windows/third_party_licenses.json licenses-release/third_party_licenses-windows.json
+          python3 -I build_utils/third_party_licenses.py markdown \
+            licenses-release/third_party_licenses-linux.json licenses-release/third_party_licenses-windows.json \
+            --md licenses-release/THIRD_PARTY_NOTICES.md --json licenses-release/THIRD_PARTY_NOTICES.json
+
+      - name: Upload repository copy of the third-party notices
+        uses: actions/upload-artifact@v4
+        with:
+          name: third-party-licenses-release
+          path: licenses-release
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Create checksums
+        working-directory: release
+        run: |
+          sha256sum ChemConverterApp-linux-x86_64 ChemConverterApp-windows-x64.exe \
+            LICENSE.txt THIRD_PARTY_NOTICES.txt > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/ChemConverterApp-linux-x86_64
+            release/ChemConverterApp-windows-x64.exe
+
+      - name: Write release notes
+        env:
+          PROFILES_REPO: ${{ needs.build.outputs.profiles-repo }}
+          PROFILES_REF: ${{ needs.build.outputs.profiles-ref }}
+          PROFILES_SHA: ${{ needs.build.outputs.profiles-sha }}
+          PROFILES_SOURCE: ${{ needs.build.outputs.profiles-source }}
+          PROFILES_BUILT_AT: ${{ needs.build.outputs.profiles-built-at }}
+          CLIENT_VERSION: ${{ needs.build.outputs.client-version }}
+        run: |
+          if [ -n "$PROFILES_SHA" ]; then
+            profiles="[${PROFILES_REPO}@${PROFILES_SHA:0:7}](${GITHUB_SERVER_URL}/${PROFILES_REPO}/tree/${PROFILES_SHA})"
+          else
+            profiles="${PROFILES_REPO} (commit unknown)"
+          fi
+          profiles="${profiles} (\`${PROFILES_REF}\`, source: ${PROFILES_SOURCE}${PROFILES_BUILT_AT:+, built ${PROFILES_BUILT_AT}})"
+          cat > notes.md <<EOF
+          ## Standalone executables
+
+          - Windows (x64): \`ChemConverterApp-windows-x64.exe\`
+          - Linux (x86_64, glibc 2.28+): \`ChemConverterApp-linux-x86_64\` (run \`chmod +x\` after downloading)
+          - Bundled public profiles: ${profiles}
+          - Bundled client: \`@complat/chemotion-converter-client@${CLIENT_VERSION}\`
+
+          Verify a download: \`sha256sum -c SHA256SUMS --ignore-missing\` or
+          \`gh attestation verify <file> --repo ${GITHUB_REPOSITORY}\`
+          EOF
+          cat notes.md
+
+      - name: Publish release
+        run: |
+          set -euo pipefail
+          assets=(release/ChemConverterApp-linux-x86_64 release/ChemConverterApp-windows-x64.exe
+                  release/LICENSE.txt release/THIRD_PARTY_NOTICES.txt release/SHA256SUMS)
+          # prereleases never become "latest": tags containing "-" (v2.0.0-rc1) or a
+          # PEP 440 pre/dev segment (v2.0.0rc1, v2.0.0a1, v2.0.0b1, v2.0.0.dev1)
+          pep440_pre='[0-9][._]?(a|alpha|b|beta|c|rc|pre|preview|dev)[._]?[0-9]*([.+]|$)'
+          if [[ "$TAG" == *-* || "${TAG,,}" =~ $pep440_pre ]]; then
+            flags=(--prerelease --latest=false)
+          else
+            flags=(--latest)
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # release created manually before: attach the assets, then apply the flags
+            gh release upload "$TAG" --clobber "${assets[@]}"
+            gh release edit "$TAG" "${flags[@]}"
+          else
+            # gh uploads the assets to a draft first and publishes it afterwards,
+            # so the release never appears as "latest" without assets
+            gh release create "$TAG" --verify-tag --title "$TAG" "${flags[@]}" \
+              --notes-file notes.md --generate-notes "${assets[@]}"
+          fi
