@@ -165,6 +165,21 @@ unknown or not allowed licenses (policy, overrides and non-pip components in
    This needs the [gh CLI](https://cli.github.com/) and downloads the merged Linux + Windows
    reports of the release run (workflow artifact `third-party-licenses-release`, kept 90 days).
 
+
+MS Converter
+------------
+
+The ChemConverter uses the NFDI4Chem project [MS Converter](https://github.com/NFDI4Chem/cs-ms-converter)
+to convert raw mass spectroscopy files. Consequently, for both development and production configurations it is necessary to
+to run an instance of the [MS Converter](https://github.com/NFDI4Chem/cs-ms-converter).
+ChemConverter can also be started without the MS Converter. However,
+mass spectroscopy raw files cannot then be converted. To run an instance
+of the MS Converter, you can simply run the docker-compose file from this repo.
+
+```bash
+docker run --detach --name msconvert_docker -it --rm -v /home/martin/Documents/ConverterData/MS:/data proteowizard/pwiz-skyline-i-agree-to-the-vendor-licenses bash
+```
+
 ## Acknowledgments
 
 This project has been funded by the **[DFG]**.
