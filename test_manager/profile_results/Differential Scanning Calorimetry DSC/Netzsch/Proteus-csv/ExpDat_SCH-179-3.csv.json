@@ -684,7 +684,7 @@
         "mime_type": "text/plain",
         "extension": ".csv",
         "reader": "CSVReader",
-        "uploaded": "2026-07-31T04:51:43.929516+00:00",
+        "uploaded": "2026-12-11T12:52:28.685346+00:00",
         "ontology": null,
         "lineterminator": "\\r\\n",
         "quoting": "0",
@@ -692,5 +692,6 @@
         "delimiter": "semicolon",
         "quotechar": "\"",
         "skipinitialspace": "False"
-    }
+    },
+    "attachments": []
 }
