@@ -3,15 +3,20 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased] – Standalone release build
+## [1.10.0-rc] – 2026-12-11
 
-Goal: make the PyInstaller standalone build of the converter (Windows `.exe`,
+Release candidate. Main topic: the standalone release build. Goal: make the PyInstaller standalone build of the converter (Windows `.exe`,
 Linux binary) fit for public download from GitHub Releases, linked from the
 documentation website of
 [chemotion-converter-profiles](https://github.com/ComPlat/chemotion-converter-profiles).
 
 ### Added
 
+- **G-code reader** (#238): reads `.gcode` and binary `.bgcode` 3D printer files through the new dependency `gcode_translator`.
+  - Readers can now attach files (`add_attachment`, `AttachmentType`: png, jpg, bmp, txt, pdf).
+  - Attachments are written to `attachments/` in the JCAMP zip output; the reader preview endpoint returns them base64-encoded.
+- **CSV reader: `##XYDATA` marker** (#255): a line with the marker directly before a data block marks that block as a table. A column header line may follow the marker; `XYDATA` itself is kept out of the column names.
+- **CSV reader: duration column** (#256, #257): tables with date and time columns get an extra duration column. It is skipped for ragged tables, and values use fixed-point notation (up to 6 decimals).
 - **Release workflows** (replacing `build_executable.yml`):
   - `.github/workflows/_build.yml` (reusable, `workflow_call`):
     - A `resolve` job downloads the public profiles **once** for both platforms and passes them on as a workflow artifact. It also computes the version string.
@@ -37,7 +42,7 @@ documentation website of
   - For `main`, downloads the small profiles ZIP published by the GitHub Pages build of chemotion-converter-profiles (`https://complat.github.io/chemotion-converter-profiles/atch/server/profiles-public.zip`, about 0.9 MB). Every file is verified against the SHA-256 in `manifest.json`.
   - If that ZIP is unavailable or invalid, and for any other ref, it falls back to the GitHub codeload archive of the repository (about 117 MB). The commit is taken from the ZIP comment.
 - **New CLI options and commands** (`python -m converter_app` and the executable):
-  - `--version`: shows `1.9.3` for releases and `1.9.3+dev.<sha7>` / `+ci.<sha7>` / `+local` otherwise, plus the commit, bundled profiles, client version and build date.
+  - `--version`: shows `1.10.0-rc` for releases and `1.10.0-rc+dev.<sha7>` / `+ci.<sha7>` / `+local` otherwise, plus the commit, bundled profiles, client version and build date.
   - `--port`: default 5000; if 5000 is busy a free port is used; an explicitly requested busy port is an error.
   - `--no-browser`.
   - `update-profiles [--overwrite] [--ref] [--repo]`: downloads the public profiles over HTTPS (no git needed). `--overwrite` replaces local copies and restores deleted ones.
@@ -59,6 +64,8 @@ documentation website of
 
 ### Changed
 
+- Version bumped from 1.9.3 to 1.10.0-rc.
+- **BRML reader** (#248, #249): BRML files are read as archives. Metadata extraction uses a mapping, and an optional deep parse reads the instrument configuration. Reference outputs of the affected test files were updated.
 - **Public profiles on first start.** Profiles now come from chemotion-converter-profiles instead of a git clone of `chemotion_saurus` (about 812 MB, 36 stale profiles).
   - Executables install them offline from the bundled baseline.
   - Python installations without a bundle download them once over HTTPS.
@@ -81,6 +88,7 @@ documentation website of
 
 ### Fixed
 
+- **`AttributeError: 'bool' object has no attribute 'get'` in reaction variations** (#253): an identifier that did not match the file made the conversion fail. Unmatched identifiers are now ignored, and samples that cannot be resolved are skipped.
 - **Crash on every machine without git**: `converter_app/utils.py` imported GitPython at module level. GitPython raises `ImportError` on import when no git executable exists, so every command failed (e.g. on a clean Windows PC).
 - **Broken GUI in all CI executables (HTTP 500 on `/`)**: the build cloned `chemotion-converter-client@master`, whose `build/` folder has contained only `admin/index.js` since 2026-04-27. The client now comes from the pinned npm package, which ships a complete production build.
 - **Executable crashed on start with `ModuleNotFoundError: gcode_translator`**: readers and migrations are imported dynamically, so PyInstaller missed their third-party imports. Found by the new smoke test.
@@ -112,7 +120,7 @@ Round 1 (problems 1–5 and further findings):
 | 7 | Source of the web client? | Pinned npm tarball `@complat/chemotion-converter-client` (version and sha512), keeping the HTML injection. |
 | 8 | Where do external pins live? | `build_utils/external_refs.json`. |
 | 9 | Dev builds? | Only the latest, as rolling prerelease `dev-build`: assets replaced with `--clobber`, `--latest=false`, `target_commitish` = full commit SHA (the website shows it). |
-| 10 | Version of dev builds? | `--version` shows `1.9.3+dev.<sha>` for dev builds and the plain version for releases; build info includes the profiles commit. |
+| 10 | Version of dev builds? | `--version` shows `1.10.0-rc+dev.<sha>` for dev builds and the plain version for releases; build info includes the profiles commit. |
 | 11 | Smoke test? | CSV fixture matching profile 8079b064 plus `convert` on a fresh HOME, `--version`/`--help`, GUI HTTP check of `/` and `/admin` with `--no-browser`. |
 | 12 | Release creation? | The workflow creates and publishes the release automatically with generated notes; the tag must equal `v` + the pyproject version. |
 | 13 | Port handling? | All of: relative backend URL in the client, try 5000 then a free port, if our own instance runs just open the browser, `--port`, startup banner. |
