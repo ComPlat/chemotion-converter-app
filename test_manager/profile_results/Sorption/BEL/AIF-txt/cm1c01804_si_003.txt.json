@@ -992,7 +992,8 @@
         "mime_type": "text/plain",
         "extension": ".txt",
         "reader": "AifReader",
-        "uploaded": "2026-07-31T04:53:11.526317+00:00",
+        "uploaded": "2026-12-11T12:52:44.266802+00:00",
         "ontology": null
-    }
+    },
+    "attachments": []
 }

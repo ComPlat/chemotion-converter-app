@@ -206966,7 +206966,8 @@
         "mime_type": "application/vnd.ms-excel",
         "extension": ".xls",
         "reader": "OldExcelReader",
-        "uploaded": "2026-07-31T04:51:24.168460+00:00",
+        "uploaded": "2026-12-11T12:52:07.988486+00:00",
         "ontology": null
-    }
+    },
+    "attachments": []
 }
