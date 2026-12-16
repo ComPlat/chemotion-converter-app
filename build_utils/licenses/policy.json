@@ -37,7 +37,8 @@
     "X11",
     "TCL",
     "Sleepycat",
-    "LicenseRef-Public-Domain"
+    "LicenseRef-Public-Domain",
+    "FTL"
   ],
   "allowed_patterns": [
     "^BSD-",
