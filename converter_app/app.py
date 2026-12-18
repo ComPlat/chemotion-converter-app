@@ -65,7 +65,7 @@ def create_app(is_local_cli_admin=False, is_local_cli=False) -> flask.Flask:
         if res.returncode != 0:
             logger.warning(
                 f"MS_CONVERTER: MS converter Docker container NOT available! -> {' '.join(ms_test_cmd_command)[:50]}...")
-    except sp.CalledProcessError:
+    except (sp.CalledProcessError, FileNotFoundError):
         logger.warning(f"MS_CONVERTER: MS converter Docker container NOT available! -> {' '.join(ms_test_cmd_command)}")
 
     # configure app
