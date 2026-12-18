@@ -1,3 +1,4 @@
+import io
 import logging
 import os.path
 import shutil
@@ -91,15 +92,14 @@ class MsRawReader(Reader):
 
     def _pre_prepare_tables(self, tmp_file_name):
         with open(tmp_file_name, 'rb') as f:
-            content_type = "application/octet-stream"
+            content = f.read()
 
-            fs = FileStorage(stream=f, filename=tmp_file_name,
-                             content_type=content_type)
-            xml_file = File(fs)
-
-            xml_reader = MSXmlReader(xml_file)
-            xml_reader.check()
-            self._xml_table = xml_reader.prepare_tables_from_xml(tmp_file_name)
+        fs = FileStorage(stream=io.BytesIO(content), filename=str(tmp_file_name),
+                         content_type="application/octet-stream")
+        xml_file = File(fs)
+        xml_reader = MSXmlReader(xml_file)
+        xml_reader.check()
+        self._xml_table = xml_reader.prepare_tables_from_xml(tmp_file_name)
 
 
 Readers.instance().register(MsRawReader)

@@ -46,23 +46,21 @@ class MSXmlReader(Reader):
             return self.prepare_tables_from_xml(tmp_file_name)
 
     def prepare_tables_from_xml(self, xml_file_path):
-        runs = pymzml.run.Reader(xml_file_path, build_index_from_scratch=True)
+        with pymzml.run.Reader(xml_file_path, build_index_from_scratch=True) as runs:
+            tables = []
+            for run in runs:
+                self.append_table(tables)
 
-        tables = []
-        for run in runs:
-            self.append_table(tables)
+            self._extract_meta_data(runs, tables[0])
+            tables[0].add_metadata('__IDENTIFIER', self.__class__.identifier)
+            for i, run in enumerate(runs):
+                table = tables[i]
+                table['header'].append('-')
+                d = self._extract_meta_data(run, table)
 
-        self._extract_meta_data(runs, tables[0])
-        tables[0].add_metadata('__IDENTIFIER', self.__class__.identifier)
-        for i, run in enumerate(runs):
-            table = tables[i]
-            table['header'].append('-')
-            d = self._extract_meta_data(run, table)
-
-
-            table['rows'] = d['centroidedPeaks'].tolist()
-            table['columns'].append({'key': '0', 'name': 'mz'})
-            table['columns'].append({'key': '1', 'name': 'i'})
+                table['rows'] = d['centroidedPeaks'].tolist()
+                table['columns'].append({'key': '0', 'name': 'mz'})
+                table['columns'].append({'key': '1', 'name': 'i'})
 
         return tables
 
