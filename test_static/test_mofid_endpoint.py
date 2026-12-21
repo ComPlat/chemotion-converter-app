@@ -209,3 +209,64 @@ def test_mofid_endpoint_reports_timeout(app: Flask, client: FlaskClient, monkeyp
     response = _post_cif(client, 'P1-Cu-BTC.cif')
 
     assert response.status_code == 504
+
+
+# A valid CIF that compresses to about a kilobyte and unpacks to 1 MB.
+_ZIP_BOMB_CIF = b'data_x\n_a 1\n' + b' ' * (1024 * 1024)
+
+
+@pytest.mark.parametrize('limit, accepted', [(None, True), (64 * 1024, False)])
+def test_cif_check_bounds_the_unpacked_zip_size(limit, accepted):
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as zip_file:
+        zip_file.writestr('bomb.cif', _ZIP_BOMB_CIF)
+    archive.seek(0)
+    reader = cif_module.CifReader(File(FileStorage(stream=archive, filename='bomb.zip')))
+    reader.max_unpacked_size = limit
+
+    assert reader.check() is accepted
+
+
+def test_mofid_rejects_zip_that_unpacks_beyond_the_cap(app: Flask, client: FlaskClient):
+    app.config['MOFID_MAX_CONTENT_LENGTH'] = 64 * 1024
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as zip_file:
+        zip_file.writestr('bomb.cif', _ZIP_BOMB_CIF)
+    assert archive.tell() < app.config['MOFID_MAX_CONTENT_LENGTH']
+    archive.seek(0)
+
+    response = client.post('/mofid', data={'file': (archive, 'bomb.zip')},
+                           content_type='multipart/form-data')
+
+    assert response.status_code == 400
+    assert response.get_json() == {'error': 'File could not be used to generate MOFid'}
+
+
+@pytest.mark.parametrize('worker_timeout, expected', [
+    (None, 120),     # not running under gunicorn
+    ('0', 120),      # gunicorn timeouts disabled
+    ('180', 120),    # worker timeout well above MOFID_TIMEOUT
+    ('30', 20),      # gunicorn default: stay below it
+    ('5', 1),        # never below one second
+])
+def test_effective_mofid_timeout(monkeypatch, worker_timeout, expected):
+    if worker_timeout is None:
+        monkeypatch.delenv('CONVERTER_WORKER_TIMEOUT', raising=False)
+    else:
+        monkeypatch.setenv('CONVERTER_WORKER_TIMEOUT', worker_timeout)
+
+    assert router_module.effective_mofid_timeout(120) == expected
+
+
+def test_gunicorn_conf_sets_timeout_and_reports_it(monkeypatch):
+    import runpy
+    from types import SimpleNamespace
+    conf_path = os.path.join(os.path.dirname(__file__), '..', 'gunicorn.conf.py')
+    monkeypatch.delenv('GUNICORN_TIMEOUT', raising=False)
+    monkeypatch.delenv('CONVERTER_WORKER_TIMEOUT', raising=False)
+
+    conf = runpy.run_path(conf_path)
+    assert conf['timeout'] == 180
+
+    conf['post_worker_init'](SimpleNamespace(cfg=SimpleNamespace(timeout=45)))
+    assert os.environ['CONVERTER_WORKER_TIMEOUT'] == '45'

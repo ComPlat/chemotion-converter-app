@@ -113,6 +113,28 @@ def get_clients() -> dict[str,str] | None:
     return clients
 
 
+# Seconds /mofid leaves between its own time limit and the gunicorn worker
+# timeout, so the pipeline is killed and a 504 sent before gunicorn aborts the worker.
+MOFID_WORKER_TIMEOUT_MARGIN = 10
+
+
+def effective_mofid_timeout(configured):
+    """
+    The /mofid time limit: MOFID_TIMEOUT, capped below the gunicorn worker timeout.
+
+    gunicorn.conf.py reports the worker timeout in effect via CONVERTER_WORKER_TIMEOUT.
+    If gunicorn aborted the worker first, the client would get a dropped connection
+    instead of a 504.
+
+    :param configured: MOFID_TIMEOUT in seconds
+    :return: time limit in seconds
+    """
+    worker_timeout = float(os.getenv('CONVERTER_WORKER_TIMEOUT') or 0)
+    if worker_timeout <= 0:  # not under gunicorn, or gunicorn timeouts disabled
+        return configured
+    return min(configured, max(1.0, worker_timeout - MOFID_WORKER_TIMEOUT_MARGIN))
+
+
 def error_router(app: Flask):
     """
     Equips flask app with error handler
@@ -245,11 +267,13 @@ def converting_router(app: Flask, auth: HTTPBasicAuth):
         if not raw_file:
             return error
         reader = CifReader(File(raw_file))
+        reader.max_unpacked_size = app.config['MOFID_MAX_CONTENT_LENGTH']
         # check() can accept a .cif that gemmi failed to parse (reader.cif is None)
         if not reader.check() or reader.cif is None:
             return error
         try:
-            return jsonify(reader.get_mofid_metadata(timeout=app.config['MOFID_TIMEOUT'])), 200
+            return jsonify(reader.get_mofid_metadata(
+                timeout=effective_mofid_timeout(app.config['MOFID_TIMEOUT']))), 200
         except MofidTimeoutError:
             app.logger.warning('MOFid generation timed out for %s', raw_file.filename)
             return jsonify({'error': 'MOFid generation timed out'}), 504

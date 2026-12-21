@@ -244,6 +244,9 @@ class CifReader(Reader):
     priority = 10
     file_prefix = '.cif'
     cif = None
+    # Largest uncompressed size (bytes) of a zipped CIF that check() unpacks;
+    # None means no limit. /mofid sets it to its upload cap.
+    max_unpacked_size = None
 
     junk_size_threshold = 500
 
@@ -274,6 +277,14 @@ class CifReader(Reader):
             with ZipFile(BytesIO(self.file.content), 'r') as zip_obj:
                 try:
                     file_name = next(x for x in zip_obj.namelist() if x.lower().endswith(self.file_prefix))
+                    # Bound the extracted size before unpacking: a small archive
+                    # can expand to gigabytes. zipfile stops reading a member at
+                    # its declared file_size, so this header value is enforced.
+                    unpacked_size = zip_obj.getinfo(file_name).file_size
+                    if self.max_unpacked_size is not None and unpacked_size > self.max_unpacked_size:
+                        logger.warning('%s: zipped CIF unpacks to %d bytes, limit is %d',
+                                       self.file.name, unpacked_size, self.max_unpacked_size)
+                        return False
                     with tempfile.TemporaryDirectory() as tmp_dir:
                         zipdir = os.path.join(tmp_dir, self.file.name)
                         os.makedirs(zipdir)

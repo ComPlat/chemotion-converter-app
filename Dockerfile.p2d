@@ -22,6 +22,7 @@ RUN --mount=type=cache,target=/var/cache/pip,sharing=locked,id=pip-cache \
     pip install --upgrade pip && pip install --config-settings="cmake.args=-DFETCH_ZLIB_NG=ON" .[prod]
 
 COPY ./converter_app /app/converter_app
+COPY gunicorn.conf.py /app/gunicorn.conf.py
 
 RUN --mount=type=cache,target=/var/cache/pip,sharing=locked,id=pip-cache \
     pip install --upgrade pip && pip install --config-settings="cmake.args=-DFETCH_ZLIB_NG=ON" .[prod]
@@ -35,7 +36,6 @@ RUN /bin/genpass chemotion chemotion > /app/htpasswd
 
 ENV MAX_CONTENT_LENGTH=250M \
     GUNICORN_TIMEOUT=180 \
-    GUNICORN_CMD_ARGS="--timeout=180" \
     PROFILES_DIR=/app/profiles \
     DATASETS_DIR=/app/datasets \
     HTPASSWD_PATH=/app/htpasswd
