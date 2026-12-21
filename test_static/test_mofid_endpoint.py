@@ -1,14 +1,20 @@
 import io
 import os
 import shutil
+import subprocess
+import sys
+import time
 import zipfile
 
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
+from converter_app import router as router_module
 from converter_app.app import create_app
+from converter_app.models import File
 from converter_app.readers import cif as cif_module
+from werkzeug.datastructures import FileStorage
 
 CIF_DIR = os.path.join(os.path.dirname(__file__), 'test_files', 'cif_files')
 
@@ -121,3 +127,85 @@ def test_mofid_with_non_cif_file(client: FlaskClient):
 
     assert response.status_code == 400
     assert response.get_json() == {'error': 'File could not be used to generate MOFid'}
+
+
+
+def test_mofid_requires_auth(app: Flask, client: FlaskClient, monkeypatch):
+    # verify_password lets every request through under pytest and without clients
+    monkeypatch.delenv('PYTEST_CURRENT_TEST', raising=False)
+    monkeypatch.setitem(app.config, 'CLIENTS', True)
+    monkeypatch.setattr(router_module, 'get_clients', lambda: {})
+
+    response = _post_cif(client, 'P1-Cu-BTC.cif')
+
+    assert response.status_code == 401
+
+
+def test_mofid_rejects_large_upload(app: Flask, client: FlaskClient):
+    app.config['MOFID_MAX_CONTENT_LENGTH'] = 1024
+
+    response = _post_cif(client, 'P1-Cu-BTC.cif')
+
+    assert response.status_code == 413
+
+
+def _read_cif(file_name):
+    with open(os.path.join(CIF_DIR, file_name), 'rb') as cif_file:
+        reader = cif_module.CifReader(File(FileStorage(
+            stream=io.BytesIO(cif_file.read()), filename=file_name, content_type='chemical/x-cif')))
+    assert reader.check()
+    return reader
+
+
+def test_conversion_does_not_run_mofid(monkeypatch):
+    def fail(*_args, **_kwargs):
+        raise AssertionError('mofid must not run during a CIF conversion')
+    monkeypatch.setattr(cif_module, 'cif2mofid', fail)
+    monkeypatch.setattr(cif_module, '_run_mofid_bounded', fail)
+
+    tables = _read_cif('P1-Cu-BTC.cif').prepare_tables()
+
+    assert tables
+    assert not any(key.startswith(cif_module.MOFID_METADATA_PREFIX)
+                   for table in tables for key in table['metadata'])
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='needs fork and process groups')
+@pytest.mark.timeout(60)
+def test_mofid_timeout_kills_the_pipeline(tmp_path, monkeypatch):
+    pid_file = tmp_path / 'child.pid'
+
+    def hanging_mofid(*_args, **_kwargs):
+        # Stands in for sbu: a grandchild that would outlive a plain kill.
+        child = subprocess.Popen(['sleep', '60'])
+        pid_file.write_text(str(child.pid))
+        child.wait()
+    monkeypatch.setattr(cif_module, 'cif2mofid', hanging_mofid)
+
+    start = time.monotonic()
+    with pytest.raises(cif_module.MofidTimeoutError):
+        cif_module._run_mofid_bounded(str(tmp_path / 'x.cif'), str(tmp_path / 'out'), 2)
+    assert time.monotonic() - start < 10
+
+    grandchild = int(pid_file.read_text())
+    for _ in range(50):
+        try:
+            os.kill(grandchild, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail('the pipeline subprocess survived the timeout')
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='needs fork and process groups')
+def test_mofid_endpoint_reports_timeout(app: Flask, client: FlaskClient, monkeypatch):
+    def timed_out(*_args, **_kwargs):
+        raise cif_module.MofidTimeoutError('too slow')
+    monkeypatch.setattr(cif_module, 'cif2mofid', lambda *a, **k: None)
+    monkeypatch.setattr(shutil, 'which', lambda _name: '/usr/bin/java')
+    monkeypatch.setattr(cif_module, '_run_mofid_bounded', timed_out)
+
+    response = _post_cif(client, 'P1-Cu-BTC.cif')
+
+    assert response.status_code == 504

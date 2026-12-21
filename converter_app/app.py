@@ -22,6 +22,7 @@ from converter_app.utils import human2bytes, cli_home_path
 from converter_app.validation import validate_all_profiles
 from converter_app.rdf import refresh_rdf_summery
 from converter_app.models import Profile
+from converter_app.readers.cif import MOFID_DEFAULT_TIMEOUT
 
 
 # Example usage
@@ -61,6 +62,8 @@ def create_app(is_local_cli_admin = False, is_local_cli = False) -> flask.Flask:
         PROFILES_DIR=os.getenv('PROFILES_DIR', 'profiles'),
         DATASETS_DIR=os.getenv('DATASETS_DIR', 'datasets'),
         MAX_CONTENT_LENGTH=human2bytes(os.getenv('MAX_CONTENT_LENGTH', '64M')),
+        MOFID_MAX_CONTENT_LENGTH=human2bytes(os.getenv('MOFID_MAX_CONTENT_LENGTH', '16M')),
+        MOFID_TIMEOUT=float(os.getenv('MOFID_TIMEOUT', str(MOFID_DEFAULT_TIMEOUT))),
         CORS=str2bool(os.getenv('CORS', 'False').lower()),
         DEBUG=debug,
         CLIENTS=get_clients() is not None,

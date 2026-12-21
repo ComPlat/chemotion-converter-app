@@ -25,7 +25,7 @@ from converter_app.models import File, Profile
 from converter_app.options import compose_options
 from converter_app.profile_migration.utils.registration import Migrations
 from converter_app.readers import READERS as registry
-from converter_app.readers.cif import CifReader
+from converter_app.readers.cif import CifReader, MofidTimeoutError
 from converter_app.standalone import DIST_NAME, version_string
 from converter_app.utils import checkpw, run_conversion, get_app_root, str_to_bool, FunctionTimer
 from converter_app.validation import validate_profile
@@ -233,10 +233,13 @@ def converting_router(app: Flask, auth: HTTPBasicAuth):
             return send_client_file(full_path)
 
     @app.route('/mofid', methods=['POST'])
+    @auth.login_required
     def mofid():
         '''
         Returns the MOFid/MOFkey metadata ('mofid.<key>') of an uploaded CIF file
         '''
+        # Tighter than the global upload limit: the pipeline is expensive per byte.
+        request.max_content_length = app.config['MOFID_MAX_CONTENT_LENGTH']
         error = jsonify({'error': 'File could not be used to generate MOFid'}), 400
         raw_file = request.files.get('file')
         if not raw_file:
@@ -246,7 +249,10 @@ def converting_router(app: Flask, auth: HTTPBasicAuth):
         if not reader.check() or reader.cif is None:
             return error
         try:
-            return jsonify(reader.get_mofid_metadata()), 200
+            return jsonify(reader.get_mofid_metadata(timeout=app.config['MOFID_TIMEOUT'])), 200
+        except MofidTimeoutError:
+            app.logger.warning('MOFid generation timed out for %s', raw_file.filename)
+            return jsonify({'error': 'MOFid generation timed out'}), 504
         except Exception:  # pylint: disable=broad-exception-caught
             app.logger.exception('MOFid generation failed for %s', raw_file.filename)
             return error
