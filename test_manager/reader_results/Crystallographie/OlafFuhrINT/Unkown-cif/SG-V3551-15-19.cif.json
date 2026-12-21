@@ -276,6 +276,16 @@
                 "_shelx_res_checksum": "8498",
                 "_shelx_hkl_checksum": "13539",
                 "_olex2_submission_special_instructions": "No special instructions were received",
+                "mofid.mofid": "* MOFid-v1.NA.NAno_mof.mofidwrapper0.1.0-mofid36873683;SG-V3551-15-19",
+                "mofid.mofkey": "NA.MISSING_LINKERS.MOFkey-v1",
+                "mofid.smiles": "*",
+                "mofid.smiles_nodes": "",
+                "mofid.smiles_linkers": "",
+                "mofid.topology": "NA",
+                "mofid.cat": "",
+                "mofid.ccdc_number": "",
+                "mofid.node_ratios": "",
+                "mofid.linker_ratios": "",
                 "__UNIT_PPM": "ppm",
                 "__UNIT_liter": "l",
                 "__UNIT_gram": "g",
@@ -2505,6 +2515,8 @@
         "mime_type": "text/plain",
         "extension": ".cif",
         "reader": "CifReader",
-        "uploaded": "2026-05-22T09:39:01.673002+00:00"
-    }
+        "uploaded": "2026-12-21T11:53:55.782003+00:00",
+        "ontology": null
+    },
+    "attachments": []
 }

@@ -25,6 +25,7 @@ from converter_app.models import File, Profile
 from converter_app.options import compose_options
 from converter_app.profile_migration.utils.registration import Migrations
 from converter_app.readers import READERS as registry
+from converter_app.readers.cif import CifReader
 from converter_app.standalone import DIST_NAME, version_string
 from converter_app.utils import checkpw, run_conversion, get_app_root, str_to_bool, FunctionTimer
 from converter_app.validation import validate_profile
@@ -230,6 +231,25 @@ def converting_router(app: Flask, auth: HTTPBasicAuth):
             if not full_path.exists():
                 raise NotFound()
             return send_client_file(full_path)
+
+    @app.route('/mofid', methods=['POST'])
+    def mofid():
+        '''
+        Returns the MOFid/MOFkey metadata ('mofid.<key>') of an uploaded CIF file
+        '''
+        error = jsonify({'error': 'File could not be used to generate MOFid'}), 400
+        raw_file = request.files.get('file')
+        if not raw_file:
+            return error
+        reader = CifReader(File(raw_file))
+        # check() can accept a .cif that gemmi failed to parse (reader.cif is None)
+        if not reader.check() or reader.cif is None:
+            return error
+        try:
+            return jsonify(reader.get_mofid_metadata()), 200
+        except Exception:  # pylint: disable=broad-exception-caught
+            app.logger.exception('MOFid generation failed for %s', raw_file.filename)
+            return error
 
 
     @app.route('/client', methods=['GET'])

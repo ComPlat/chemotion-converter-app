@@ -372544,7 +372544,8 @@
         "mime_type": "application/vnd.ms-excel",
         "extension": ".xls",
         "reader": "OldExcelReader",
-        "uploaded": "2026-07-31T04:51:15.005749+00:00",
+        "uploaded": "2026-12-21T11:54:04.837183+00:00",
         "ontology": null
-    }
+    },
+    "attachments": []
 }
