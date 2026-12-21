@@ -1,6 +1,7 @@
 import io
 import os
 import shutil
+import zipfile
 
 import pytest
 from flask import Flask
@@ -80,6 +81,31 @@ def test_mofid(client: FlaskClient, file_name, expected):
     assert result['mofid.mofid'].startswith(f"{result['mofid.smiles']} MOFid-v1.{topology}.cat0")
     assert result['mofid.mofid'].endswith(f';{name}')
     assert f'.MOFkey-v1.{topology}' in result['mofid.mofkey']
+
+
+@requires_mofid
+@pytest.mark.timeout(300)
+def test_mofid_with_zipped_cif(client: FlaskClient):
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as zip_file:
+        zip_file.write(os.path.join(CIF_DIR, 'P1-Cu-BTC.cif'), 'P1-Cu-BTC.cif')
+    archive.seek(0)
+
+    response = client.post('/mofid', data={'file': (archive, 'P1-Cu-BTC.zip')},
+                           content_type='multipart/form-data')
+
+    assert response.status_code == 200
+    result = response.get_json()
+    assert set(result) == MOFID_KEYS
+    assert result['mofid.topology'] == 'tbo'
+
+
+def test_mofid_with_unparsable_cif(client: FlaskClient):
+    response = client.post('/mofid', data={'file': (io.BytesIO(b'data_x\nloop_\n_a\n_b\n1\n'), 'broken.cif')},
+                           content_type='multipart/form-data')
+
+    assert response.status_code == 400
+    assert response.get_json() == {'error': 'File could not be used to generate MOFid'}
 
 
 def test_mofid_without_file(client: FlaskClient):

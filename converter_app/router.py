@@ -242,7 +242,8 @@ def converting_router(app: Flask, auth: HTTPBasicAuth):
         if not raw_file:
             return error
         reader = CifReader(File(raw_file))
-        if not reader.check():
+        # check() can accept a .cif that gemmi failed to parse (reader.cif is None)
+        if not reader.check() or reader.cif is None:
             return error
         try:
             return jsonify(reader.get_mofid_metadata()), 200

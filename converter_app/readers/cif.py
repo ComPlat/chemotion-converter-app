@@ -1,10 +1,12 @@
 import logging
 import os
 import re
+import shutil
 import tempfile
 from functools import reduce
+from io import BytesIO
 from math import gcd
-from zipfile import ZipFile
+from zipfile import ZipFile, is_zipfile
 
 from gemmi import cif
 from werkzeug.datastructures import FileStorage
@@ -38,6 +40,9 @@ MOFID_RESULT_KEYS = (
 )
 
 MOFID_METADATA_PREFIX = 'mofid.'
+
+# Longest file name stem passed to mofid (it ends up in the MOFid string).
+MOFID_NAME_MAX_LENGTH = 100
 
 # Integer lists (the component ratios) are joined with this, staying index-aligned
 # with the '.'-joined smiles_nodes / smiles_linkers they describe.
@@ -122,6 +127,9 @@ def _assign_counts(smiles_list, counts, total):
         if not count:
             return None
         resolved.append(count)
+    # Fragments no block accounts for are cut clusters, as in the single-block case.
+    if sum(resolved) != total:
+        return None
     return resolved
 
 
@@ -186,11 +194,13 @@ class CifReader(Reader):
         """
         :return: True if it fits
         """
-        if self.file.suffix.lower() == '.zip' and self.file.mime_type == 'application/zip':
-            with ZipFile(self.file.fp, 'r') as zip_obj:
+        # libmagic often reports uploaded zips as application/octet-stream, so test the bytes
+        if self.file.suffix.lower() == '.zip' and is_zipfile(BytesIO(self.file.content)):
+            with ZipFile(BytesIO(self.file.content), 'r') as zip_obj:
                 try:
                     file_name = next(x for x in zip_obj.namelist() if x.lower().endswith(self.file_prefix))
-                    with os.path.join(tempfile.TemporaryDirectory().name, self.file.name) as zipdir:
+                    with tempfile.TemporaryDirectory() as tmp_dir:
+                        zipdir = os.path.join(tmp_dir, self.file.name)
                         os.makedirs(zipdir)
                         path_file_name = zip_obj.extract(file_name, zipdir)
                         with open(path_file_name, 'rb') as f:
@@ -220,13 +230,16 @@ class CifReader(Reader):
         Runs the mofid pipeline on this file without converting it.
 
         :return: dict of the 'mofid.<key>' metadata, empty if MOFid is unavailable
+        :raises Exception: when the mofid pipeline fails on this file
         """
+        if cif2mofid is None or shutil.which('java') is None:
+            return {}
         meta_table = self.append_table([])
-        self._add_mofid_metadata(meta_table)
+        self._add_mofid_metadata(meta_table, raise_errors=True)
         return {key: value for key, value in meta_table['metadata'].items()
                 if key.startswith(MOFID_METADATA_PREFIX)}
 
-    def _add_mofid_metadata(self, table):
+    def _add_mofid_metadata(self, table, raise_errors=False):
         """
         Adds the MOF identifiers of this structure to a table as 'mofid.<key>'.
 
@@ -234,7 +247,8 @@ class CifReader(Reader):
         into nodes and linkers and matches its topology against the RCSR archive,
         then adds the CCDC deposition number and the node/linker stoichiometry.
         Optional enrichment: a missing package, a missing Java runtime or a
-        pipeline error leaves the CIF conversion untouched.
+        pipeline error leaves the CIF conversion untouched, unless raise_errors
+        is set.
         """
         if cif2mofid is None or not (self.file.string or '').strip():
             return
@@ -250,6 +264,8 @@ class CifReader(Reader):
                 # Counted while the decomposition output still exists.
                 node_ratios, linker_ratios = _component_ratios(output_path, result)
         except Exception as error:  # pylint: disable=broad-exception-caught
+            if raise_errors:
+                raise
             # Never fail a valid CIF over the optional MOF step.
             logger.warning('mofid failed for %s: %s', self.file.name, error)
             return
@@ -276,6 +292,8 @@ class CifReader(Reader):
     def _mofid_cif_name(self):
         """A sanitised file name, since it ends up inside the MOFid string."""
         stem = re.sub(r'[^A-Za-z0-9._-]', '_', os.path.splitext(self.file.name)[0]).strip('_')
+        # Keep well below the 255-byte file name limit of common file systems.
+        stem = stem[:MOFID_NAME_MAX_LENGTH]
         return f'{stem or "structure"}.cif'
 
     def prepare_tables(self):

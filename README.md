@@ -106,7 +106,7 @@ curl -X POST -F "file=@test_static/test_files/cif_files/P1-Cu-BTC.cif" http://lo
 
 - `node_ratios` / `linker_ratios` are the smallest-integer stoichiometry of the building blocks, aligned with the `.`-separated `smiles_nodes` / `smiles_linkers`. They are empty when the ratio cannot be determined reliably.
 - `ccdc_number` is read from `_database_code_depnum_ccdc_archive` and is empty if the CIF has none.
-- A missing file or a file that is not a readable CIF returns `400` with `{"error": "File could not be used to generate MOFid"}`.
+- A missing file, a file that is not a readable CIF, or a failure of the MOFid pipeline returns `400` with `{"error": "File could not be used to generate MOFid"}`.
 - MOFid generation relies on `mofid_wrapper` (Linux x86_64 only) and a Java runtime. If either is missing, the endpoint returns `200` with an empty object `{}`.
 
 Production setup

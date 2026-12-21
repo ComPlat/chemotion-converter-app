@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chemotion-converter-app"
-version = "1.9.3"
+version = "1.9.4"
 authors = [{ name = "Nicole Jung", email = "nicole.jung@kit.edu" }]
 requires-python = ">= 3.12"
 description = "A backend service to interconvert chemistry-related files."
@@ -50,7 +50,7 @@ dependencies = [
     "jsonpatch==1.33",
     "gcode_translator @ git+https://github.com/herrdivad/GCode_Translator.git@v1.1.0",
     "astropy~=8.0.0",
-    "mofid_wrapper @ https://github.com/ComPlat/mofid_wrapper/releases/download/v0.1/mofid_wrapper-0.1.0-py3-none-manylinux_2_28_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "mofid_wrapper @ https://github.com/ComPlat/mofid_wrapper/releases/download/v0.1/mofid_wrapper-0.1.0-py3-none-manylinux_2_28_x86_64.whl#sha256=33dca54d402c29d1a931362444e4a69d5d14059f0cd9d57aed8a7098ccc7ec92 ; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
 [project.optional-dependencies]
