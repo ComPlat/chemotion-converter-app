@@ -3,7 +3,7 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [1.10.0] – 2026-12-21
+## [1.10.0] – 2026-12-22
 
 Main topic: the standalone release build. Goal: make the PyInstaller standalone build of the converter (Windows `.exe`,
 Linux binary) fit for public download from GitHub Releases, linked from the
@@ -18,9 +18,13 @@ documentation website of
 - **CSV reader: `##XYDATA` marker** (#255): a line with the marker directly before a data block marks that block as a table. A column header line may follow the marker; `XYDATA` itself is kept out of the column names.
 - **CSV reader: duration column** (#256, #257): tables with date and time columns get an extra duration column. It is skipped for ragged tables, and values use fixed-point notation (up to 6 decimals).
 - **Composed metadata identifiers** (#254): several input metadata values can be matched and combined into one output field. Composed identifiers refer to other identifiers by their id. A profile migration (`20261216000000`) assigns a stable id to every identifier that lacks one.
-- **`POST /mofid` endpoint** (#250, #262): upload a CIF (or a `.zip` containing one) and get the MOFid/MOFkey metadata (`mofid.mofid`, `mofid.mofkey`, `mofid.smiles`, `mofid.smiles_nodes`, `mofid.smiles_linkers`, `mofid.topology`, `mofid.cat`, `mofid.ccdc_number`, `mofid.node_ratios`, `mofid.linker_ratios`). This replaces the separate `mof_service` container.
+- **`POST /mofid` endpoint** (#250, #262, #264): upload a CIF (or a `.zip` containing one) and get the MOFid/MOFkey metadata (`mofid.mofid`, `mofid.mofkey`, `mofid.smiles`, `mofid.smiles_nodes`, `mofid.smiles_linkers`, `mofid.topology`, `mofid.cat`, `mofid.ccdc_number`, `mofid.node_ratios`, `mofid.linker_ratios`). This replaces the separate `mof_service` container.
   - Uses the prebuilt `mofid_wrapper` wheel (Linux x86_64 only, pinned by SHA-256) and needs a Java runtime for the Systre topology step. Java is now installed in `Dockerfile.p2d`, CI, the devcontainer and `Dockerfile.Test_Results`.
-  - Without `mofid_wrapper` or Java the endpoint returns `200 {}`; an unreadable file or a pipeline failure returns `400`.
+  - Requires authentication, like the other routes. MOFid is computed only by this endpoint, not during CIF conversions.
+  - `MOFID_MAX_CONTENT_LENGTH` (default `16M`) limits the upload size and the unpacked size of a zipped CIF. Larger uploads return `413`.
+  - `MOFID_TIMEOUT` (default 120 s) limits the run time and is kept 10 s below the gunicorn worker timeout. When it is reached the endpoint returns `504`.
+  - Without `mofid_wrapper` or Java the endpoint returns `200 {}`; an unreadable file, a zipped CIF above the size limit or a pipeline failure returns `400`.
+- **`gunicorn.conf.py`** (#264): sets the gunicorn worker timeout from `GUNICORN_TIMEOUT` (default 180 s). Gunicorn loads the file from its working directory; `--timeout` and `GUNICORN_CMD_ARGS` still override it.
 - **Release workflows** (replacing `build_executable.yml`):
   - `.github/workflows/_build.yml` (reusable, `workflow_call`):
     - A `resolve` job downloads the public profiles **once** for both platforms and passes them on as a workflow artifact. It also computes the version string.

@@ -83,10 +83,10 @@ For more details see: [Profile Versioning](docu/MIGRATION.md)
 
 ### MOFid / MOFkey
 
-`POST /mofid` computes the MOFid and MOFkey of a metal-organic framework from a CIF file. The file is sent as the multipart form field `file` (`.cif`, or a `.zip` containing one). The endpoint does not require authentication.
+`POST /mofid` computes the MOFid and MOFkey of a metal-organic framework from a CIF file. The file is sent as the multipart form field `file` (`.cif`, or a `.zip` containing one). Like the other endpoints, it requires authentication.
 
 ```bash
-curl -X POST -F "file=@test_static/test_files/cif_files/P1-Cu-BTC.cif" http://localhost:5000/mofid
+curl -u <user>:<password> -X POST -F "file=@test_static/test_files/cif_files/P1-Cu-BTC.cif" http://localhost:5000/mofid
 ```
 
 ```json
@@ -107,6 +107,8 @@ curl -X POST -F "file=@test_static/test_files/cif_files/P1-Cu-BTC.cif" http://lo
 - `node_ratios` / `linker_ratios` are the smallest-integer stoichiometry of the building blocks, aligned with the `.`-separated `smiles_nodes` / `smiles_linkers`. They are empty when the ratio cannot be determined reliably.
 - `ccdc_number` is read from `_database_code_depnum_ccdc_archive` and is empty if the CIF has none.
 - A missing file, a file that is not a readable CIF, or a failure of the MOFid pipeline returns `400` with `{"error": "File could not be used to generate MOFid"}`.
+- Uploads above `MOFID_MAX_CONTENT_LENGTH` (default `16M`) return `413`. For a `.zip` the limit also applies to the unpacked CIF, which returns `400`.
+- The run time is limited by `MOFID_TIMEOUT` (default 120 s, kept below the gunicorn worker timeout). When it is reached, the endpoint returns `504`.
 - MOFid generation relies on `mofid_wrapper` (Linux x86_64 only) and a Java runtime. If either is missing, the endpoint returns `200` with an empty object `{}`.
 
 Production setup
