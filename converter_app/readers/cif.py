@@ -1,7 +1,9 @@
 import logging
+import multiprocessing
 import os
 import re
 import shutil
+import signal
 import tempfile
 from functools import reduce
 from io import BytesIO
@@ -22,8 +24,8 @@ try:
     from mofid_wrapper.cpp_cheminformatics import OBABEL_BIN, runcmd
 except (ImportError, RuntimeError):
     # mofid_wrapper ships prebuilt binaries for Linux x86_64 only, and raises at
-    # import time when those are missing. MOF identification is optional, so the
-    # reader keeps working without it -- see _add_mofid_metadata.
+    # import time when those are missing. MOF identification is optional, so
+    # /mofid returns no identifiers without it -- see get_mofid_metadata.
     cif2mofid = None
 
 logger = logging.getLogger(__name__)
@@ -58,6 +60,10 @@ CCDC_PATTERN = re.compile(
 # Bounds the obabel calls that count building blocks; they are fast (well under a
 # second per file), so this only catches a hang.
 OBABEL_TIMEOUT = 60
+
+# Overall time limit (seconds) for one mofid run when the caller sets none. Keep
+# it below the gunicorn worker timeout, or the worker is killed first.
+MOFID_DEFAULT_TIMEOUT = 120
 
 
 def _canonical_smiles(smiles):
@@ -161,6 +167,75 @@ def _component_ratios(output_path, result):
             [count // divisor for count in linker_ratios])
 
 
+class MofidTimeoutError(Exception):
+    """The mofid pipeline did not finish within its time limit."""
+
+
+def _format_mofid_value(value):
+    """One identifier as a string; lists are joined, None becomes empty."""
+    if isinstance(value, (list, tuple)):
+        separator = MOFID_LIST_SEPARATOR if all(
+            isinstance(item, int) for item in value) else '.'
+        value = separator.join(str(item) for item in value if item not in (None, ''))
+    return '' if value is None else str(value)
+
+
+def _mofid_worker(cif_path, output_path, conn):
+    """Runs in a forked child: the mofid pipeline plus the component ratios."""
+    # Own process group, so the parent can kill sbu, the Systre JVMs and obabel
+    # together with this process when the time limit is hit.
+    os.setsid()
+    try:
+        result = cif2mofid(cif_path, output_path=output_path)
+        # Counted while the decomposition output still exists.
+        node_ratios, linker_ratios = _component_ratios(output_path, result)
+        conn.send((True, (result, node_ratios, linker_ratios)))
+    except Exception as error:  # pylint: disable=broad-exception-caught
+        conn.send((False, f'{type(error).__name__}: {error}'))
+    finally:
+        conn.close()
+
+
+def _kill_process_group(process):
+    """Kills a mofid worker and every process it started, then reaps it."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        # The worker had not called setsid() yet, so it started no children.
+        process.kill()
+    process.join()
+
+
+def _run_mofid_bounded(cif_path, output_path, timeout):
+    """
+    Runs the mofid pipeline with an overall time limit.
+
+    mofid_wrapper bounds only some of its subprocesses (sbu has no timeout), so
+    the pipeline runs in a child process with its own process group, which is
+    killed as a whole once the limit is reached or the result is in.
+
+    :return: (mofid result dict, node_ratios, linker_ratios)
+    """
+    ctx = multiprocessing.get_context('fork')
+    receiver, sender = ctx.Pipe(duplex=False)
+    process = ctx.Process(target=_mofid_worker, args=(cif_path, output_path, sender))
+    process.start()
+    sender.close()
+    try:
+        if not receiver.poll(timeout):
+            raise MofidTimeoutError(f'mofid did not finish within {timeout} s')
+        try:
+            succeeded, payload = receiver.recv()
+        except EOFError as error:
+            raise RuntimeError('mofid worker exited without a result') from error
+    finally:
+        receiver.close()
+        _kill_process_group(process)
+    if not succeeded:
+        raise RuntimeError(payload)
+    return payload
+
+
 class CifReader(Reader):
     """
     Reader for .cif files. Files can be Zipped
@@ -169,6 +244,9 @@ class CifReader(Reader):
     priority = 10
     file_prefix = '.cif'
     cif = None
+    # Largest uncompressed size (bytes) of a zipped CIF that check() unpacks;
+    # None means no limit. /mofid sets it to its upload cap.
+    max_unpacked_size = None
 
     junk_size_threshold = 500
 
@@ -199,6 +277,14 @@ class CifReader(Reader):
             with ZipFile(BytesIO(self.file.content), 'r') as zip_obj:
                 try:
                     file_name = next(x for x in zip_obj.namelist() if x.lower().endswith(self.file_prefix))
+                    # Bound the extracted size before unpacking: a small archive
+                    # can expand to gigabytes. zipfile stops reading a member at
+                    # its declared file_size, so this header value is enforced.
+                    unpacked_size = zip_obj.getinfo(file_name).file_size
+                    if self.max_unpacked_size is not None and unpacked_size > self.max_unpacked_size:
+                        logger.warning('%s: zipped CIF unpacks to %d bytes, limit is %d',
+                                       self.file.name, unpacked_size, self.max_unpacked_size)
+                        return False
                     with tempfile.TemporaryDirectory() as tmp_dir:
                         zipdir = os.path.join(tmp_dir, self.file.name)
                         os.makedirs(zipdir)
@@ -225,69 +311,39 @@ class CifReader(Reader):
 
         return result
 
-    def get_mofid_metadata(self):
+    def get_mofid_metadata(self, timeout=MOFID_DEFAULT_TIMEOUT):
         """
         Runs the mofid pipeline on this file without converting it.
 
+        Only the /mofid endpoint calls this: the pipeline starts sbu, Systre (Java)
+        and Open Babel, which is far too slow to run on every CIF conversion.
+
+        :param timeout: overall time limit in seconds for the whole pipeline
         :return: dict of the 'mofid.<key>' metadata, empty if MOFid is unavailable
+        :raises MofidTimeoutError: when the pipeline exceeds the timeout
         :raises Exception: when the mofid pipeline fails on this file
         """
         if cif2mofid is None or shutil.which('java') is None:
             return {}
-        meta_table = self.append_table([])
-        self._add_mofid_metadata(meta_table, raise_errors=True)
-        return {key: value for key, value in meta_table['metadata'].items()
-                if key.startswith(MOFID_METADATA_PREFIX)}
+        if not (self.file.string or '').strip():
+            return {}
 
-    def _add_mofid_metadata(self, table, raise_errors=False):
-        """
-        Adds the MOF identifiers of this structure to a table as 'mofid.<key>'.
+        with tempfile.TemporaryDirectory(prefix='mofid_') as workdir:
+            # The file name becomes the ';<name>' suffix of the MOFid.
+            cif_path = os.path.join(workdir, self._mofid_cif_name())
+            with open(cif_path, 'w', encoding='utf-8') as file_handle:
+                file_handle.write(self.file.string)
+            output_path = os.path.join(workdir, 'Output')
+            result, node_ratios, linker_ratios = _run_mofid_bounded(cif_path, output_path, timeout)
 
-        Runs the mofid pipeline (mofid_wrapper), which decomposes the framework
-        into nodes and linkers and matches its topology against the RCSR archive,
-        then adds the CCDC deposition number and the node/linker stoichiometry.
-        Optional enrichment: a missing package, a missing Java runtime or a
-        pipeline error leaves the CIF conversion untouched, unless raise_errors
-        is set.
-        """
-        if cif2mofid is None or not (self.file.string or '').strip():
-            return
-
-        try:
-            with tempfile.TemporaryDirectory(prefix='mofid_') as workdir:
-                # The file name becomes the ';<name>' suffix of the MOFid.
-                cif_path = os.path.join(workdir, self._mofid_cif_name())
-                with open(cif_path, 'w', encoding='utf-8') as file_handle:
-                    file_handle.write(self.file.string)
-                output_path = os.path.join(workdir, 'Output')
-                result = cif2mofid(cif_path, output_path=output_path)
-                # Counted while the decomposition output still exists.
-                node_ratios, linker_ratios = _component_ratios(output_path, result)
-        except Exception as error:  # pylint: disable=broad-exception-caught
-            if raise_errors:
-                raise
-            # Never fail a valid CIF over the optional MOF step.
-            logger.warning('mofid failed for %s: %s', self.file.name, error)
-            return
-
-        for key in MOFID_RESULT_KEYS:
-            self._add_mofid_value(table, key, result.get(key))
-
+        metadata = {key: result.get(key) for key in MOFID_RESULT_KEYS}
         # Not part of the mofid pipeline's own output.
         ccdc_match = CCDC_PATTERN.search(self.file.string)
-        self._add_mofid_value(table, 'ccdc_number', ccdc_match.group(1) if ccdc_match else '')
-        self._add_mofid_value(table, 'node_ratios', node_ratios)
-        self._add_mofid_value(table, 'linker_ratios', linker_ratios)
-
-    @staticmethod
-    def _add_mofid_value(table, key, value):
-        """Adds one identifier as a string; lists are joined, None becomes empty."""
-        if isinstance(value, (list, tuple)):
-            separator = MOFID_LIST_SEPARATOR if all(
-                isinstance(item, int) for item in value) else '.'
-            value = separator.join(str(item) for item in value if item not in (None, ''))
-        table.add_metadata(f'{MOFID_METADATA_PREFIX}{key}',
-                           '' if value is None else str(value))
+        metadata['ccdc_number'] = ccdc_match.group(1) if ccdc_match else ''
+        metadata['node_ratios'] = node_ratios
+        metadata['linker_ratios'] = linker_ratios
+        return {f'{MOFID_METADATA_PREFIX}{key}': _format_mofid_value(value)
+                for key, value in metadata.items()}
 
     def _mofid_cif_name(self):
         """A sanitised file name, since it ends up inside the MOFid string."""
@@ -348,9 +404,6 @@ class CifReader(Reader):
             for tables in all_tables
             for table in tables
         ]
-
-        if flat_tables:
-            self._add_mofid_metadata(flat_tables[0])
 
         return flat_tables
 
