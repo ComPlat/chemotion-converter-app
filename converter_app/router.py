@@ -25,7 +25,7 @@ from converter_app.models import File, Profile
 from converter_app.options import compose_options
 from converter_app.profile_migration.utils.registration import Migrations
 from converter_app.readers import READERS as registry
-from converter_app.readers.cif import CifReader
+from converter_app.readers.cif import CifReader, MofidTimeoutError
 from converter_app.standalone import DIST_NAME, version_string
 from converter_app.utils import checkpw, run_conversion, get_app_root, str_to_bool, FunctionTimer
 from converter_app.validation import validate_profile
@@ -111,6 +111,28 @@ def get_clients() -> dict[str,str] | None:
     else:
         return None
     return clients
+
+
+# Seconds /mofid leaves between its own time limit and the gunicorn worker
+# timeout, so the pipeline is killed and a 504 sent before gunicorn aborts the worker.
+MOFID_WORKER_TIMEOUT_MARGIN = 10
+
+
+def effective_mofid_timeout(configured):
+    """
+    The /mofid time limit: MOFID_TIMEOUT, capped below the gunicorn worker timeout.
+
+    gunicorn.conf.py reports the worker timeout in effect via CONVERTER_WORKER_TIMEOUT.
+    If gunicorn aborted the worker first, the client would get a dropped connection
+    instead of a 504.
+
+    :param configured: MOFID_TIMEOUT in seconds
+    :return: time limit in seconds
+    """
+    worker_timeout = float(os.getenv('CONVERTER_WORKER_TIMEOUT') or 0)
+    if worker_timeout <= 0:  # not under gunicorn, or gunicorn timeouts disabled
+        return configured
+    return min(configured, max(1.0, worker_timeout - MOFID_WORKER_TIMEOUT_MARGIN))
 
 
 def error_router(app: Flask):
@@ -233,20 +255,28 @@ def converting_router(app: Flask, auth: HTTPBasicAuth):
             return send_client_file(full_path)
 
     @app.route('/mofid', methods=['POST'])
+    @auth.login_required
     def mofid():
         '''
         Returns the MOFid/MOFkey metadata ('mofid.<key>') of an uploaded CIF file
         '''
+        # Tighter than the global upload limit: the pipeline is expensive per byte.
+        request.max_content_length = app.config['MOFID_MAX_CONTENT_LENGTH']
         error = jsonify({'error': 'File could not be used to generate MOFid'}), 400
         raw_file = request.files.get('file')
         if not raw_file:
             return error
         reader = CifReader(File(raw_file))
+        reader.max_unpacked_size = app.config['MOFID_MAX_CONTENT_LENGTH']
         # check() can accept a .cif that gemmi failed to parse (reader.cif is None)
         if not reader.check() or reader.cif is None:
             return error
         try:
-            return jsonify(reader.get_mofid_metadata()), 200
+            return jsonify(reader.get_mofid_metadata(
+                timeout=effective_mofid_timeout(app.config['MOFID_TIMEOUT']))), 200
+        except MofidTimeoutError:
+            app.logger.warning('MOFid generation timed out for %s', raw_file.filename)
+            return jsonify({'error': 'MOFid generation timed out'}), 504
         except Exception:  # pylint: disable=broad-exception-caught
             app.logger.exception('MOFid generation failed for %s', raw_file.filename)
             return error
